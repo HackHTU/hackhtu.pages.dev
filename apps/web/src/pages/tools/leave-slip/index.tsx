@@ -1,8 +1,8 @@
 import { snapdom } from "@zumer/snapdom";
 import type { ChangeEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { z } from "zod";
 
+import { fileToAvatarDataUrl } from "./avatar";
 import { BasicInfoPanel } from "./basic-info-panel";
 import type { LocalData, SessionData, TemplateType } from "./data";
 import {
@@ -34,15 +34,27 @@ export const LeaveSlipPage = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(localData));
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(localData));
+    } catch {
+      // localStorage 写入失败（如配额不足）时忽略，不影响页面继续使用。
+    }
   }, [localData]);
 
   useEffect(() => {
-    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionData));
+    try {
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionData));
+    } catch {
+      // 同上
+    }
   }, [sessionData]);
 
   useEffect(() => {
-    localStorage.setItem(TEMPLATE_STORAGE_KEY, templateType);
+    try {
+      localStorage.setItem(TEMPLATE_STORAGE_KEY, templateType);
+    } catch {
+      // 同上
+    }
   }, [templateType]);
 
   const setLocal = useCallback((patch: Partial<LocalData>) => {
@@ -61,23 +73,12 @@ export const LeaveSlipPage = () => {
       return;
     }
 
-    const reader = new FileReader();
+    void fileToAvatarDataUrl(file).then((dataUrl) => {
+      setImagePreview(dataUrl);
+      setLocal({ img: dataUrl });
 
-    const onLoad = (e: ProgressEvent<FileReader>) => {
-      const result = z.string().safeParse(e.target?.result);
-
-      if (!result.success) {
-        return;
-      }
-
-      setImagePreview(result.data);
-      setLocal({ img: result.data });
-      reader.removeEventListener("load", onLoad);
-    };
-
-    reader.addEventListener("load", onLoad);
-
-    reader.readAsDataURL(file);
+      return dataUrl;
+    });
   };
 
   const removeImage = () => {

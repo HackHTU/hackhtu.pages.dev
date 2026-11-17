@@ -5,8 +5,8 @@
 import { toDataURL } from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
-import { z } from "zod";
 
+import { fileToAvatarDataUrl } from "../avatar";
 import type { LocalData, SessionData } from "../data";
 import {
   formatMinute,
@@ -71,23 +71,11 @@ export const PassCardScreen = ({
       return;
     }
 
-    const reader = new FileReader();
+    void fileToAvatarDataUrl(file).then((dataUrl) => {
+      onLocalChange({ img: dataUrl });
 
-    reader.addEventListener(
-      "load",
-      () => {
-        const result = z.string().safeParse(reader.result);
-
-        if (!result.success) {
-          return;
-        }
-
-        onLocalChange({ img: result.data });
-      },
-      { once: true }
-    );
-
-    reader.readAsDataURL(file);
+      return dataUrl;
+    });
   };
 
   // 核验二维码使用纯文本，不包含姓名、学号、头像等个人信息。
