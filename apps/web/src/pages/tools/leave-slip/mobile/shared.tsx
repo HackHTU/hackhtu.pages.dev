@@ -222,7 +222,12 @@ export const InlineChoice = ({
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}$/u;
 
-/** 日期时间用 contentEditable，失焦时校验并转换。 */
+/**
+ * 日期时间按需换行：`2026-01-01 08:00` 宽够时一行，
+ * 不够时只在日期与时间之间的空格断，日期/时间各自不再从连字符处劈开。
+ * 可编辑态是单个 contentEditable，无法拆两个 nowrap 节点，
+ * 靠 `.htu-inline-edit-date` 的 nowrap + overflow-wrap:anywhere 兜底。
+ */
 export const InlineDate = ({
   className = "",
   editable,
@@ -235,12 +240,19 @@ export const InlineDate = ({
   value: string;
 }) => {
   if (!editable) {
-    return value;
+    const [date = "", time = ""] = value.split(/[ T]/u);
+
+    return (
+      <>
+        <span className="htu-date">{date}</span>{" "}
+        <span className="htu-time">{time}</span>
+      </>
+    );
   }
 
   return (
     <span
-      className={`htu-inline-edit ${className}`}
+      className={`htu-inline-edit htu-inline-edit-date ${className}`}
       contentEditable
       data-placeholder="日期 时间"
       onBlur={(event) => {
