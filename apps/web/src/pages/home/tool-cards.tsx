@@ -10,6 +10,7 @@ import { ClassRecommendSvg } from "./illustrations/class-recommend-svg";
 import { CommentsSvg } from "./illustrations/comments-svg";
 import { FeedbackSvg } from "./illustrations/feedback-svg";
 import { FoodMapSvg } from "./illustrations/food-map-svg";
+import { HandwritingSvg } from "./illustrations/handwriting-svg";
 import { LeaveSlipSvg } from "./illustrations/leave-slip-svg";
 import { LocationSvg } from "./illustrations/location-svg";
 import { NewsSvg } from "./illustrations/news-svg";
@@ -47,6 +48,12 @@ const tools: {
     title: "请假条生成器",
     description: "按学校格式生成请假条。",
     Illustration: LeaveSlipSvg,
+  },
+  {
+    href: "/tools/handwriting",
+    title: "手写文稿生成",
+    description: "文字仅在浏览器处理，不会上传。",
+    Illustration: HandwritingSvg,
   },
   {
     href: "/tools/location-simulation-tutorial",

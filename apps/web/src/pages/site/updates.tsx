@@ -3,6 +3,12 @@ import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 
 const updates = [
   {
+    date: "2026-11-30",
+    version: "2.4",
+    tag: "NEW",
+    body: "手写文稿生成器上线：粘贴纯文本即可在浏览器本地生成手写风格页面，不上传任何内容。支持多款手写字体、单线纸 / 作文格 / 河师大信头 / 自定义背景图，`>>>` 署名右对齐、Tab 左右分栏、`---` 分页；实时预览自动更新，可逐页下载 PNG 或打包 ZIP，文稿与设置保存在本机浏览器。",
+  },
+  {
     date: "2026-11-03",
     version: "2.3",
     tag: "NEW",

@@ -115,7 +115,7 @@ export const HomePage = () => (
           </h2>
           <p className="text-primary-foreground/70 mx-auto mt-4 max-w-[680px] text-base text-pretty">
             Hack HTU 是
-            PWA，不用去应用商店。装好后六个工具收在一个图标里，打开和普通 App
+            PWA，不用去应用商店。装好后七个工具收在一个图标里，打开和普通 App
             一样。
           </p>
           <div className="mt-8">

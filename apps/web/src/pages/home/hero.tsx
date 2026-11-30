@@ -65,7 +65,7 @@ export const HomeHero = () => {
                   />
                 </Suspense>
               </span>
-              学位置模拟、登录校园网、匿名留言，六个工具都在一个站里，打开就能用。
+              学位置模拟、登录校园网、匿名留言，七个工具都在一个站里，打开就能用。
             </div>
           </div>
           <div className="border-border bg-muted w-full overflow-hidden rounded-2xl border">

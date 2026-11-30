@@ -58,6 +58,13 @@ const LifeMapPage = lazy(
     }))
 );
 
+const HandwritingPage = lazy(
+  async () =>
+    await import("@/pages/tools/handwriting").then((module) => ({
+      default: module.HandwritingPage,
+    }))
+);
+
 const JoinUsPage = lazy(
   async () =>
     await import("@/pages/site/joinus").then((module) => ({
@@ -188,6 +195,16 @@ const lifeMapRoute = createRoute({
   ),
 });
 
+const handwritingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/tools/handwriting",
+  component: () => (
+    <LazyPage>
+      <HandwritingPage />
+    </LazyPage>
+  ),
+});
+
 /** 旧地址兼容：/tools/food-map 永久跳转到 /tools/life-map。 */
 const foodMapRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -294,6 +311,7 @@ const router = createRouter({
     newsRoute,
     campusLoginRoute,
     lifeMapRoute,
+    handwritingRoute,
     foodMapRoute,
     joinUsRoute,
     privacyRoute,
