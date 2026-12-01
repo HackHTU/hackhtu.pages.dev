@@ -51,6 +51,7 @@ const plainTextSchema = z
 
 /** 校园树洞墙固定标签。 */
 export const wallTags = [
+  "工具动态",
   "日常",
   "吐槽",
   "求助",

@@ -1,13 +1,12 @@
 import type { WallTag } from "@hackhtu/contracts";
 import { CaretLeftIcon, CaretRightIcon, PlusIcon } from "@phosphor-icons/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { ContentPage } from "@/components/content-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { api } from "@/lib/api";
 
 import { WallFilters } from "./filters";
 import { readLikedIds, writeLikedIds } from "./likes";
@@ -16,6 +15,7 @@ import { PostDetailDialog } from "./post-detail";
 import { WallPostRow } from "./post-item";
 import type { WallPost, WallPostsResponse, WallSort } from "./types";
 import { likeWallPost, useWallMutations } from "./use-wall-mutations";
+import { useWallPosts } from "./wall-queries";
 
 const PAGE_SIZE = 8;
 
@@ -43,26 +43,12 @@ export const WallPage = () => {
     createTurnstileKey,
   } = useWallMutations();
 
-  const postsQuery = useQuery({
-    queryKey: ["wall-posts", page, debouncedQuery, tag ?? "all", sort],
-    placeholderData: (previous) => previous,
-    queryFn: async () => {
-      const res = await api.wall.posts.$get({
-        query: {
-          page: String(page),
-          pageSize: String(PAGE_SIZE),
-          q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
-          tag: tag ?? undefined,
-          sort,
-        },
-      });
-
-      if (!res.ok) {
-        throw new Error("树洞墙加载失败");
-      }
-
-      return await res.json();
-    },
+  const postsQuery = useWallPosts({
+    page,
+    pageSize: PAGE_SIZE,
+    q: debouncedQuery,
+    tag,
+    sort,
   });
 
   const posts = postsQuery.data?.items ?? [];

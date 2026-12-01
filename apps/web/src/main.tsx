@@ -114,7 +114,15 @@ const NotFoundPage = lazy(
     }))
 );
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // react-query 缓存即全站 store：页面间切换复用缓存，30s 内不重复请求；
+      // 发帖/评论等写操作仍走 invalidateQueries 强制刷新，不受影响。
+      staleTime: 30_000,
+    },
+  },
+});
 
 const LazyPage = ({ children }: { children: ReactNode }) => (
   <Suspense fallback={<PageLoading />}>{children}</Suspense>

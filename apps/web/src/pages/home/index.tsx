@@ -4,6 +4,7 @@ import { PwaInstall } from "@/components/pwa-install";
 import { Reveal } from "@/components/reveal";
 import { TaglineReveal } from "@/components/tagline-reveal";
 
+import { ActivityFeed } from "./activity-feed";
 import { HomeHero } from "./hero";
 import { ToolCards } from "./tool-cards";
 import { HomeWordmark } from "./wordmark";
@@ -66,6 +67,7 @@ export const HomePage = () => (
     <section className="px-6 py-16 md:py-24">
       <TaglineReveal />
     </section>
+    <ActivityFeed />
     <ToolCards />
     <section className="px-6 py-16">
       <Reveal className="mx-auto max-w-6xl">

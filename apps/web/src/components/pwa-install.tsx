@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import { QrCodeDialog } from "./qr-code-dialog";
+
 const installGuides = [
   {
     key: "ios",
@@ -191,22 +193,41 @@ const InstallGuideDialog = ({ onClose }: { onClose: () => void }) => {
 
 export const PwaInstall = () => {
   const [open, setOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
 
   return (
     <>
-      <Button
-        type="button"
-        variant="inverse"
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        查看安装步骤
-      </Button>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <Button
+          type="button"
+          variant="inverse"
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          查看安装步骤
+        </Button>
+        <Button
+          type="button"
+          variant="inverse"
+          onClick={() => {
+            setQrOpen(true);
+          }}
+        >
+          保存二维码
+        </Button>
+      </div>
       {open ? (
         <InstallGuideDialog
           onClose={() => {
             setOpen(false);
+          }}
+        />
+      ) : null}
+      {qrOpen ? (
+        <QrCodeDialog
+          onClose={() => {
+            setQrOpen(false);
           }}
         />
       ) : null}

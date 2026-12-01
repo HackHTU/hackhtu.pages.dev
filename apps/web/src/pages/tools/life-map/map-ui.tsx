@@ -125,11 +125,12 @@ export const AddButton = ({ onClick }: { onClick: () => void }) => (
 export const LocateButton = ({ onClick }: { onClick: () => void }) => (
   <button
     type="button"
-    className="border-border/70 bg-card/95 text-foreground flex size-11 items-center justify-center rounded-full border shadow-xl backdrop-blur"
+    className="border-border/70 bg-card/95 text-foreground flex h-11 items-center gap-2 rounded-full border px-4 shadow-xl backdrop-blur"
     onClick={onClick}
     aria-label="定位当前位置"
   >
-    <CrosshairIcon weight="bold" className="size-5" />
+    <CrosshairIcon weight="bold" className="size-5" aria-hidden="true" />
+    <span className="text-sm font-semibold">定位</span>
   </button>
 );
 

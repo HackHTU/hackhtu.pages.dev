@@ -2,10 +2,11 @@ import { ChatCircleIcon, HeartIcon } from "@phosphor-icons/react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 import type { WallPost } from "./types";
 
-/** 和评论区一致的列表项：分隔线、标签、正文、点赞和评论。 */
+/** 和评论区一致的列表项：分隔线、标签、正文、点赞和评论；card 形态用于首页动态网格。 */
 export const WallPostRow = ({
   post,
   liked,
@@ -13,6 +14,7 @@ export const WallPostRow = ({
   isLiking,
   onLike,
   onOpen,
+  variant = "row",
 }: {
   post: WallPost;
   liked: boolean;
@@ -20,8 +22,15 @@ export const WallPostRow = ({
   isLiking: boolean;
   onLike: (id: number) => void;
   onOpen: (post: WallPost) => void;
+  variant?: "row" | "card";
 }) => (
-  <article className="border-border border-b py-5 last:border-b-0">
+  <article
+    className={
+      variant === "card"
+        ? "border-border bg-card flex flex-col rounded-2xl border p-5 shadow-sm transition-shadow hover:shadow-md"
+        : "border-border border-b py-5 last:border-b-0"
+    }
+  >
     <div className="flex flex-wrap items-center gap-2">
       <Badge variant="secondary">{post.tag}</Badge>
       <span className="text-sm font-semibold">{post.nickname}</span>
@@ -32,7 +41,10 @@ export const WallPostRow = ({
 
     <button
       type="button"
-      className="focus-visible:ring-ring mt-3 w-full rounded-lg text-left focus-visible:ring-2 focus-visible:outline-none"
+      className={cn(
+        "focus-visible:ring-ring mt-3 w-full rounded-lg text-left focus-visible:ring-2 focus-visible:outline-none",
+        variant === "card" && "flex-1"
+      )}
       onClick={() => {
         onOpen(post);
       }}

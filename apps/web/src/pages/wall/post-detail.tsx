@@ -249,7 +249,7 @@ export const PostDetailDialog = ({
           !commentsQuery.isError &&
           comments.length === 0 ? (
             <p className="text-muted-foreground mt-3 text-sm">
-              还没有评论，来写第一条。
+              还没有人评论，来抢沙发。
             </p>
           ) : null}
           <ul className="mt-1">
