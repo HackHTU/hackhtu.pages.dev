@@ -2,12 +2,19 @@
 
 ## 发布流程
 
-**先 commit，再 deploy。**
+**先 commit，再 deploy。push 必须先经过用户确认。**
 
 1. `bun run fix`
 2. `bun run typecheck`
 3. `git commit`
-4. `git push origin main`
+4. **征得用户明确同意后** `git push origin main`
+
+### 红线（违反即事故）
+
+- **不要擅自 push**：用户说「commit」就只 commit。push 会触发 Cloudflare Pages 自动部署到线上，必须单独询问并得到确认后才能执行。
+- **不要擅自修改 linter / 构建配置**：`oxlint.config.ts`、`eslint` 配置、`vite.config.ts` 等一律不动，除非用户明确要求。
+- **不要动其他人的未提交改动**：工作区里别人正在改的文件，commit 时必须排除。
+- **push 前不要忘记 migration**：如果这次改动包含 Drizzle 迁移（`packages/db/drizzle/` 有新文件），push 之前先跑 `bunx wrangler d1 migrations apply HackHTUDB --remote`，否则线上接口会报 `no such table`。
 
 仓库已连接 Cloudflare Pages：push 到 `main` 会自动触发构建和部署。需要手动兜底时再执行 `bun run deploy`。
 

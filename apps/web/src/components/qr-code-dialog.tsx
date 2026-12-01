@@ -1,29 +1,19 @@
 import { CopyIcon, DownloadSimpleIcon, XIcon } from "@phosphor-icons/react";
-import QRCode from "qrcode";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 
+/** public/ 下预生成的站点二维码（hackhtu.pages.dev），不引入运行时依赖。 */
+const QR_SRC = "/qrcode.png";
+
 /**
- * 站点二维码弹窗：本地用 qrcode 生成（无网络请求），
+ * 站点二维码弹窗：展示 public/qrcode.png 静态图片，
  * 支持下载 PNG 和复制链接。
  */
 export const QrCodeDialog = ({ onClose }: { onClose: () => void }) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const [copied, setCopied] = useState(false);
   const url = typeof window === "undefined" ? "" : window.location.origin;
-
-  useEffect(() => {
-    if (canvasRef.current === null || url === "") {
-      return;
-    }
-
-    void QRCode.toCanvas(canvasRef.current, url, {
-      width: 260,
-      margin: 2,
-    });
-  }, [url]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -41,17 +31,6 @@ export const QrCodeDialog = ({ onClose }: { onClose: () => void }) => {
       document.body.style.overflow = previousOverflow;
     };
   }, [onClose]);
-
-  const download = () => {
-    if (canvasRef.current === null) {
-      return;
-    }
-
-    const link = document.createElement("a");
-    link.download = "hackhtu-qr.png";
-    link.href = canvasRef.current.toDataURL("image/png");
-    link.click();
-  };
 
   const copyLink = () => {
     navigator.clipboard
@@ -106,9 +85,11 @@ export const QrCodeDialog = ({ onClose }: { onClose: () => void }) => {
         </div>
 
         <div className="bg-muted mt-6 flex items-center justify-center rounded-2xl p-6">
-          <canvas
-            ref={canvasRef}
-            aria-label="站点二维码"
+          <img
+            src={QR_SRC}
+            alt="站点二维码"
+            width={260}
+            height={260}
             className="bg-white"
           />
         </div>
@@ -117,9 +98,11 @@ export const QrCodeDialog = ({ onClose }: { onClose: () => void }) => {
         </p>
 
         <div className="mt-6 grid grid-cols-2 gap-3">
-          <Button type="button" onClick={download}>
-            <DownloadSimpleIcon size={18} aria-hidden="true" />
-            下载 PNG
+          <Button asChild>
+            <a href={QR_SRC} download="hackhtu-qr.png">
+              <DownloadSimpleIcon size={18} aria-hidden="true" />
+              下载 PNG
+            </a>
           </Button>
           <Button type="button" variant="secondary" onClick={copyLink}>
             <CopyIcon size={18} aria-hidden="true" />
