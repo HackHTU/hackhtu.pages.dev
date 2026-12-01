@@ -8,13 +8,9 @@ export type {
   HandwritingSettings,
   RenderHandwritingOptions,
   RenderProgress,
-  LayoutLine,
-  LayoutPage,
 } from "./types";
 
 export { DEFAULT_HANDWRITING_SETTINGS } from "./types";
-
-export { layoutText } from "./layout";
 
 interface WorkerProgressMessage {
   id: number;

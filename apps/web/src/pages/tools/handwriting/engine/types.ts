@@ -35,40 +35,17 @@ export interface RenderProgress {
   stage: "layout" | "render" | "complete";
 }
 
-export interface LayoutLine {
-  text: string;
-  alignment: "left" | "right";
-  x: number;
-  y: number;
-  width: number;
-  leftText?: string;
-  rightText?: string;
-  rightX?: number;
-  rightWidth?: number;
-  /**
-   * 作文格模式（paperBackground === "grid"）专用：每个字形的列号（0 起，相对左边距）。
-   * 整数 = 从格线开始的整格位，半整数 = 半格位。单字段行与 Array.from(text) 一一对应；
-   * 双字段行依次对应 Array.from(leftText) 与 Array.from(rightText)。
-   * Worker 据此把字形画在 x = leftMargin + column * lineSpacing 的格位正中。
-   */
-  gridColumns?: number[];
-}
-
 export interface RenderHandwritingOptions {
   /**
-   * 最多渲染的页数：排版在前 N 页之后提前停止，超出部分不消耗测量与绘制时间。
-   * 缺省渲染全部页面（受 MAX_PAGES 上限约束）。实时预览传 1 只渲染第 1 页。
+   * 最多渲染的页数：草排覆盖全部页面以计算真实总页数，但只渲染前
+   * `maxPages` 页（实时预览传 4，可翻页；传 1 只渲染第 1 页）。缺省渲染
+   * 全部页面（受 MAX_PAGES 上限约束）。
    */
   maxPages?: number;
   /**
-   * 为 true 时排版仍覆盖全部页面（结果消息携带真实总页数），但只渲染前
-   * `maxPages` 页。实时预览用它显示「第 1/N 页」而不为后续页面渲染像素。
+   * 兼容旧签名的旗标：草排始终覆盖全部页面，此字段不再影响行为。
    */
   countAllPages?: boolean;
-}
-
-export interface LayoutPage {
-  lines: LayoutLine[];
 }
 
 export const DEFAULT_HANDWRITING_SETTINGS: HandwritingSettings = {

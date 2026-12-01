@@ -1,5 +1,12 @@
-import { isWide, layoutText } from "./layout";
-import type { HandwritingSettings, LayoutLine, RenderProgress } from "./types";
+import {
+  createRandom,
+  CLOSING_PUNCTUATION,
+  draftDocument,
+  gaussian,
+  MAX_PAGES,
+} from "./draft";
+import type { DraftGlyph } from "./draft";
+import type { HandwritingSettings, RenderProgress } from "./types";
 
 interface RenderRequest {
   id: number;
@@ -15,10 +22,6 @@ type WorkerMessage =
   | { id: number; type: "result"; pages: ArrayBuffer[]; totalPages: number }
   | { id: number; type: "error"; error: string };
 
-const CLOSING_PUNCTUATION = new Set(
-  "，。》？；：’”】｝、！％）,.>?;:]}!%)′″℃℉」』】〕〉》”’\"'"
-);
-
 // SAFETY: Worker 全局作用域在 module worker 中固定可用，字段集合即本文件的消息契约。
 const workerScope = globalThis as unknown as {
   onmessage: ((event: MessageEvent<RenderRequest>) => void) | null;
@@ -26,39 +29,6 @@ const workerScope = globalThis as unknown as {
   fonts: FontFaceSet;
   location: Location;
 };
-
-function createRandom(seed?: number): () => number {
-  let state =
-    seed === undefined
-      ? crypto.getRandomValues(new Uint32Array(1))[0]
-      : seed >>> 0;
-
-  if (state === 0) {
-    state = 0x6d_2b_79_f5;
-  }
-
-  return () => {
-    state += 0x6d_2b_79_f5;
-    let value = state;
-    value = Math.imul(value ^ (value >>> 15), value | 1);
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-
-    return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
-  };
-}
-
-function gaussian(random: () => number, sigma: number): number {
-  if (sigma === 0) {
-    return 0;
-  }
-
-  const first = Math.max(random(), Number.EPSILON);
-  const second = random();
-
-  return (
-    Math.sqrt(-2 * Math.log(first)) * Math.cos(2 * Math.PI * second) * sigma
-  );
-}
 
 // 随站点打包的竞品手写字体（仅限站点所有者确认的个人非商业用途）。
 // 工具字体名 → /fonts/competitors/ 下的文件；不含 Hindi_Type.ttf（不适用于中文）。
@@ -145,210 +115,45 @@ function colorChannels(color: string): [number, number, number] {
 }
 
 /**
- * 画单个字形（含涂改替换：先写错字、墨色斜线划掉、再在旁边写正确的字）。
- * 流式排版与作文格两条绘制路径共用；随机数消耗顺序与原实现保持一致。
- * 原版 handright 行为（_core.py `_draw_strikethrough`）：斜线与文字同为墨迹
- * （内部 1-bit 掩码上都画 fill=_WHITE），渲染时与错字一起被提取为连通笔画、
- * 统一上墨色——是「一道墨线划过错字」，不是把斜线区域擦成背景。
- * 错字占一个字位（x 前进），正确字写在下一个位置；作文格受固定列位约束，
- * 错字与正确字同格（格内改字）。
- * 返回该字形（含可能出现的错字占位）在流式布局下的总推进量。
+ * 按草排坐标渲染一页的字迹层（竞品 _Renderer：零随机回放）。
+ * 涂改字形：先写错字、墨色斜线划掉（_draw_strikethrough 的几何，参数已在
+ * 草排期确定），再写正确字。斜线与文字同为墨迹，渲染时一起被提取为连通
+ * 笔画、统一上墨色——是「一道墨线划过错字」，不是把斜线区域擦成背景。
  */
-function drawGlyphWithStrikethrough(
+function drawDraftGlyphs(
   context: OffscreenCanvasRenderingContext2D,
-  char: string,
-  x: number,
-  y: number,
-  size: number,
-  settings: HandwritingSettings,
-  random: () => number,
-  wrongGlyphs: string[],
-  keepSameSlot = false
-): number {
-  context.font = `${size}px ${settings.fontFamily}`;
-
-  const advance =
-    context.measureText(char).width +
-    settings.wordSpacing +
-    gaussian(random, settings.wordSpacingSigma);
-
-  if (
-    wrongGlyphs.length > 0 &&
-    random() < settings.strikethroughProbability &&
-    !/\s/u.test(char)
-  ) {
-    const wrongChar = wrongGlyphs[Math.floor(random() * wrongGlyphs.length)];
-    context.fillText(wrongChar, x, y);
-
-    const wrongAdvance =
-      context.measureText(wrongChar).width +
-      settings.wordSpacing +
-      gaussian(random, settings.wordSpacingSigma);
-
-    // 45° 墨色斜线划过错字（几何与原版一致：1/7 起步、5/7 行程），随笔画一起被扰动上墨。
-    const strokeLength =
-      size * Math.SQRT2 + gaussian(random, settings.strikethroughLengthSigma);
-
-    const angle =
-      Math.PI / 4 +
-      (gaussian(random, settings.strikethroughAngleSigma) * Math.PI) / 180;
-
-    context.strokeStyle = "#000";
-    context.lineWidth = Math.max(
-      1,
-      settings.strikethroughWidth +
-        gaussian(random, settings.strikethroughWidthSigma)
-    );
-    context.beginPath();
-    context.moveTo(x + size / 7, y + size / 7);
-    context.lineTo(
-      x + size / 7 + (strokeLength * Math.cos(angle) * 5) / 7,
-      y + size / 7 + (strokeLength * Math.sin(angle) * 5) / 7
-    );
-    context.stroke();
-    const correctX = keepSameSlot ? x : x + wrongAdvance;
-    context.fillText(char, correctX, y);
-
-    return keepSameSlot ? advance : wrongAdvance + advance;
-  }
-
-  context.fillText(char, x, y);
-
-  return advance;
-}
-
-function drawTextLine(
-  context: OffscreenCanvasRenderingContext2D,
-  line: LayoutLine,
-  settings: HandwritingSettings,
-  random: () => number,
-  wrongGlyphs: string[]
+  glyphs: DraftGlyph[],
+  settings: HandwritingSettings
 ): void {
   context.textBaseline = "top";
   context.fillStyle = "#000";
 
-  // 作文格：字形按排版规划好的列位画在格子正中（列号由 layoutText 生成）。
-  if (settings.paperBackground === "grid" && line.gridColumns !== undefined) {
-    drawGridTextLine(
-      context,
-      line,
-      line.gridColumns,
-      settings,
-      random,
-      wrongGlyphs
-    );
+  for (const glyph of glyphs) {
+    context.font = `${glyph.size}px ${settings.fontFamily}`;
 
-    return;
-  }
+    if (glyph.wrongChar === undefined) {
+      context.fillText(glyph.char, glyph.x, glyph.y);
+    } else {
+      context.fillText(glyph.wrongChar, glyph.x, glyph.y);
 
-  const drawField = (text: string, startX: number, y: number) => {
-    let x = startX;
-
-    for (const char of [...text]) {
-      const size = Math.max(
-        1,
-        Math.round(settings.fontSize + gaussian(random, settings.fontSizeSigma))
-      );
-
-      const rowY = y + gaussian(random, settings.lineSpacingSigma);
-      x += drawGlyphWithStrikethrough(
-        context,
-        char,
-        x,
-        rowY,
-        size,
-        settings,
-        random,
-        wrongGlyphs
-      );
-    }
-  };
-
-  if (line.leftText !== undefined && line.rightText !== undefined) {
-    drawField(line.leftText, settings.leftMargin, line.y);
-    drawField(
-      line.rightText,
-      line.rightX ?? settings.width - settings.rightMargin,
-      line.y
-    );
-  } else {
-    drawField(line.text, line.x, line.y);
-  }
-}
-
-/**
- * 作文格绘制：每个字形画在规划好的格位正中。格子边长 = lineSpacing（与
- * drawCompositionGrid 的网格一致），列号 → x = leftMargin + column * cell；
- * 宽字符居中于整格，窄字符居中于半格；字号上限为格长，行抖动缩到四分之一
- * 以保持居中观感。layout 的 y 是「字底贴格线」的流式位置，在此换算为
- * 字形在格内垂直居中的位置：cellTop = y + fontSize - cell，居中再偏移 (cell - size) / 2。
- */
-function drawGridTextLine(
-  context: OffscreenCanvasRenderingContext2D,
-  line: LayoutLine,
-  columns: number[],
-  settings: HandwritingSettings,
-  random: () => number,
-  wrongGlyphs: string[]
-): void {
-  const cell = settings.lineSpacing;
-
-  const drawField = (text: string, columnOffset: number) => {
-    const chars = [...text];
-
-    for (let index = 0; index < chars.length; index += 1) {
-      const column = columns[columnOffset + index];
-
-      if (column === undefined) {
-        continue;
+      if (glyph.stroke !== undefined) {
+        context.strokeStyle = "#000";
+        context.lineWidth = glyph.stroke.width;
+        context.beginPath();
+        context.moveTo(glyph.x + glyph.size / 7, glyph.y + glyph.size / 7);
+        context.lineTo(
+          glyph.x +
+            glyph.size / 7 +
+            (glyph.stroke.length * Math.cos(glyph.stroke.angle) * 5) / 7,
+          glyph.y +
+            glyph.size / 7 +
+            (glyph.stroke.length * Math.sin(glyph.stroke.angle) * 5) / 7
+        );
+        context.stroke();
       }
 
-      const char = chars[index];
-
-      const size = Math.min(
-        cell,
-        Math.max(
-          1,
-          Math.round(
-            settings.fontSize + gaussian(random, settings.fontSizeSigma)
-          )
-        )
-      );
-
-      context.font = `${size}px ${settings.fontFamily}`;
-      const slotWidth = isWide(char) ? cell : cell / 2;
-
-      const x =
-        settings.leftMargin +
-        column * cell +
-        (slotWidth - context.measureText(char).width) / 2;
-
-      const y =
-        line.y +
-        settings.fontSize -
-        cell / 2 -
-        size / 2 +
-        gaussian(random, settings.lineSpacingSigma) * 0.25;
-
-      drawGlyphWithStrikethrough(
-        context,
-        char,
-        x,
-        y,
-        size,
-        settings,
-        random,
-        wrongGlyphs,
-        true
-      );
+      context.fillText(glyph.char, glyph.correctX ?? glyph.x, glyph.y);
     }
-  };
-
-  if (line.leftText !== undefined && line.rightText !== undefined) {
-    drawField(line.leftText, 0);
-    drawField(line.rightText, [...line.leftText].length);
-  } else {
-    drawField(line.text, 0);
   }
 }
 
@@ -653,14 +458,15 @@ async function detectLetterheadRule(
 
 /**
  * 信头模式：横幅等比只画在页面顶部（618/2480），正文排版必须从横幅下方开始，
- * 否则文字会压在徽标/抬头文字上。返回把 topMargin 提升为
- * max(topMargin, 横幅底边 + 半个行距) 的设置副本；横幅下方容不下至少一行
- * （有效上边距 + lineSpacing + bottomMargin > 页高）时抛出可读错误。
- * 其余预设原样返回。分页底部仍由 height - bottomMargin 决定，不受影响。
+ * 否则文字会压在徽标/抬头文字上；同时加载信头图并自动检测其分隔线，把排版
+ * 左右边距对齐分隔线边界——横线就画在分隔线两端，正文与横线同宽才不会
+ * 伸出线条。返回调整后的设置副本；横幅下方容不下至少一行（有效上边距 +
+ * lineSpacing + bottomMargin > 页高）时抛出可读错误。检测不到分隔线时
+ * 左右边距保持页边距。其余预设原样返回。分页底部仍由 height - bottomMargin 决定。
  */
-function resolveLetterheadLayoutSettings(
+async function resolveLetterheadLayoutSettings(
   settings: HandwritingSettings
-): HandwritingSettings {
+): Promise<HandwritingSettings> {
   if (settings.paperBackground !== "letterhead") {
     return settings;
   }
@@ -681,14 +487,37 @@ function resolveLetterheadLayoutSettings(
     );
   }
 
-  return { ...settings, topMargin: effectiveTopMargin };
+  let { leftMargin } = settings;
+  let { rightMargin } = settings;
+
+  try {
+    const bitmap = await loadLetterheadImage();
+    const rule = await detectLetterheadRule(bitmap);
+
+    if (rule !== undefined) {
+      // 横线左右边界（页面坐标）即正文左右边界；取 max 兜底横线比页边距更宽的情况。
+      leftMargin = Math.max(leftMargin, rule.x0 * settings.width);
+      rightMargin = Math.max(
+        rightMargin,
+        settings.width - rule.x1 * settings.width
+      );
+    }
+  } catch {
+    // 信头图加载/检测失败时保持页边距，渲染阶段会再次尝试加载并给出可读错误。
+  }
+
+  return {
+    ...settings,
+    topMargin: effectiveTopMargin,
+    leftMargin,
+    rightMargin,
+  };
 }
 
 async function renderPage(
-  lines: LayoutLine[],
+  glyphs: DraftGlyph[],
   settings: HandwritingSettings,
-  random: () => number,
-  wrongGlyphs: string[],
+  pageRandom: () => number,
   background?: ImageBitmap
 ): Promise<ArrayBuffer> {
   const { width, height } = settings;
@@ -704,16 +533,15 @@ async function renderPage(
     throw new Error("Canvas 2D is unavailable in this browser.");
   }
 
-  for (const line of lines) {
-    drawTextLine(textContext, line, settings, random, wrongGlyphs);
-  }
+  drawDraftGlyphs(textContext, glyphs, settings);
 
   const source = textContext.getImageData(0, 0, width, height);
 
+  // 扰动随机流独立于排版（竞品 _Renderer：seed + page.num），每页独立播种。
   const pixels = perturb(
     source,
     settings,
-    random,
+    pageRandom,
     colorChannels(settings.inkColor),
     colorChannels(settings.paperColor),
     isCustomBackground || isLetterhead
@@ -804,7 +632,7 @@ async function renderPage(
 }
 
 workerScope.onmessage = async ({ data }: MessageEvent<RenderRequest>) => {
-  const { id, text, settings, backgroundImage, maxPages, countAllPages } = data;
+  const { id, text, settings, backgroundImage, maxPages } = data;
 
   try {
     if (
@@ -857,9 +685,12 @@ workerScope.onmessage = async ({ data }: MessageEvent<RenderRequest>) => {
       progress: { page: 0, totalPages: 0, progress: 5, stage: "layout" },
     });
     const renderSettings = await prepareFont(settings);
-    // 信头模式下使用提升后的有效上边距排版，正文从横幅下方开始；
-    // 其余预设 layoutSettings === renderSettings。
-    const layoutSettings = resolveLetterheadLayoutSettings(renderSettings);
+
+    // 信头模式：有效上边距下移到横幅下方、左右边距对齐信头分隔线（正文与
+    // 横线同宽）；其余预设 layoutSettings === renderSettings。
+    const layoutSettings =
+      await resolveLetterheadLayoutSettings(renderSettings);
+
     const measureCanvas = new OffscreenCanvas(1, 1);
     const measureContext = measureCanvas.getContext("2d");
 
@@ -867,39 +698,44 @@ workerScope.onmessage = async ({ data }: MessageEvent<RenderRequest>) => {
       throw new Error("Canvas 2D is unavailable in this browser.");
     }
 
-    measureContext.font = `${renderSettings.fontSize}px ${renderSettings.fontFamily}`;
-    // maxPages 传入时（实时预览）只渲染前 N 页；countAllPages 时排版仍覆盖
-    // 全部页面以计算真实总页数（传一个足够大的上限绕过 MAX_PAGES 检查），
-    // 长文稿只为计数消耗轻量排版，不为后续页面渲染像素。
-    const layoutMaxPages = countAllPages ? Number.MAX_SAFE_INTEGER : maxPages;
+    const measure = (char: string, size: number) => {
+      measureContext.font = `${size}px ${layoutSettings.fontFamily}`;
 
-    const pages = layoutText(
-      text,
-      layoutSettings,
-      (value) => measureContext.measureText(value).width,
-      layoutMaxPages
-    );
+      return measureContext.measureText(char).width;
+    };
 
-    const totalPages = pages.length;
-
-    const pagesToRender =
-      maxPages === undefined ? pages : pages.slice(0, maxPages);
-
-    const renderedText = pages
-      .flatMap((page) =>
-        page.lines.flatMap((line) =>
-          line.leftText !== undefined && line.rightText !== undefined
-            ? [line.leftText, line.rightText]
-            : [line.text]
-        )
-      )
-      .join("");
-
-    const wrongGlyphs = [...renderedText].filter(
+    // 涂改错字池：全文的非空白、非闭标点字符（竞品从全文取错字）。
+    // 用全文而不是已排内容，保证实时预览与全量渲染产出同一份草排。
+    const wrongPool = [...text].filter(
       (char) => !/\s/u.test(char) && !CLOSING_PUNCTUATION.has(char)
     );
 
-    const random = createRandom(settings.seed);
+    // 草排（竞品 _draft）：一次性消费全部排版随机，断行用含涂改加倍的
+    // 真实 x；随机流独立于渲染扰动（竞品 _Renderer 用 seed + page.num）。
+    const draftSeed =
+      layoutSettings.seed === undefined
+        ? undefined
+        : (layoutSettings.seed ^ 0x68_e3_1e_9c) >>> 0;
+
+    const draftPages = draftDocument(
+      text,
+      layoutSettings,
+      measure,
+      createRandom(draftSeed),
+      wrongPool
+    );
+
+    const totalPages = draftPages.length;
+
+    if (maxPages === undefined && totalPages > MAX_PAGES) {
+      throw new Error(
+        `This text needs ${totalPages} pages; the maximum is ${MAX_PAGES} pages per render.`
+      );
+    }
+
+    const pagesToRender =
+      maxPages === undefined ? draftPages : draftPages.slice(0, maxPages);
+
     const rendered: ArrayBuffer[] = [];
 
     for (let index = 0; index < pagesToRender.length; index += 1) {
@@ -913,12 +749,18 @@ workerScope.onmessage = async ({ data }: MessageEvent<RenderRequest>) => {
           stage: "render",
         },
       });
+
+      const pageRandom = createRandom(
+        layoutSettings.seed === undefined
+          ? undefined
+          : layoutSettings.seed + index
+      );
+
       rendered.push(
         await renderPage(
-          pagesToRender[index].lines,
+          draftPages[index].glyphs,
           layoutSettings,
-          random,
-          wrongGlyphs,
+          pageRandom,
           backgroundImage
         )
       );
