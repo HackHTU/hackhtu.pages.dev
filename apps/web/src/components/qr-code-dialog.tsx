@@ -1,4 +1,9 @@
-import { CopyIcon, DownloadSimpleIcon, XIcon } from "@phosphor-icons/react";
+import {
+  AndroidLogoIcon,
+  CopyIcon,
+  DownloadSimpleIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -7,9 +12,12 @@ import { Button } from "@/components/ui/button";
 /** public/ 下预生成的站点二维码（hackhtu.pages.dev），不引入运行时依赖。 */
 const QR_SRC = "/qrcode.png";
 
+/** Android 安装包（public/app.apk）。 */
+const APK_SRC = "/app.apk";
+
 /**
  * 站点二维码弹窗：展示 public/qrcode.png 静态图片，
- * 支持下载 PNG 和复制链接。
+ * 支持下载 PNG、复制链接，并提供 Android APK 安装包下载。
  */
 export const QrCodeDialog = ({ onClose }: { onClose: () => void }) => {
   const [copied, setCopied] = useState(false);
@@ -70,7 +78,7 @@ export const QrCodeDialog = ({ onClose }: { onClose: () => void }) => {
               扫码打开 Hack HTU
             </h2>
             <p className="text-muted-foreground mt-1 text-sm">
-              用手机相机或浏览器扫码，直接进站。
+              用手机相机或浏览器扫码，直接进站；安卓也可以直接下载 APK 安装。
             </p>
           </div>
           <button
@@ -109,6 +117,12 @@ export const QrCodeDialog = ({ onClose }: { onClose: () => void }) => {
             {copied ? "已复制" : "复制链接"}
           </Button>
         </div>
+        <Button asChild variant="outline" className="mt-3 w-full">
+          <a href={APK_SRC} download="hackhtu.apk">
+            <AndroidLogoIcon size={18} aria-hidden="true" />
+            下载 Android 安装包（APK）
+          </a>
+        </Button>
       </dialog>
     </div>,
     document.body
