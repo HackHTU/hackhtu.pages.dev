@@ -9,14 +9,14 @@ const BounceCards = lazy(
 );
 
 const bounceImages = [
-  { src: "/videos/poster.png", alt: "Hack HTU 首页画面" },
-  { src: "/pwa/desktop.png", alt: "桌面安装界面" },
-  { src: "/pwa/ios.png", alt: "iPhone 安装界面" },
+  { src: "/thumbs/poster.webp", alt: "Hack HTU 首页画面" },
+  { src: "/thumbs/desktop.webp", alt: "桌面安装界面" },
+  { src: "/thumbs/ios.webp", alt: "iPhone 安装界面" },
   {
-    src: "/location-simulation/web/01-search-place.png",
+    src: "/thumbs/01-search-place.webp",
     alt: "网页定位搜索界面",
   },
-  { src: "/tools/fake-notebook/approved.png", alt: "请假条预览" },
+  { src: "/thumbs/approved.webp", alt: "请假条预览" },
 ];
 
 const asciiLight = ["#1e3fd8", "#3462ad", "#7ea6ea", "#a5d8ff"];
@@ -72,10 +72,10 @@ export const HomeHero = () => {
             <video
               className="aspect-square w-full object-cover"
               src="/videos/funny-edition.mp4"
-              poster="/videos/poster.png"
+              poster="/thumbs/poster.webp"
               controls
               playsInline
-              preload="metadata"
+              preload="none"
             >
               <track kind="captions" label="中文字幕" />
             </video>

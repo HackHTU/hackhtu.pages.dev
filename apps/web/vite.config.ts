@@ -26,13 +26,14 @@ export default defineConfig(({ command, mode }) => {
       tailwindcss(),
       VitePWA({
         registerType: "autoUpdate",
+        // 保留 PWA manifest（可安装），但不再做离线预缓存：
+        // 旧 SW 由 self-destroying 脚本自动注销并清空预缓存，
+        // 新用户经 injectRegister: false 不再注册 SW。
+        selfDestroying: true,
+        injectRegister: false,
         devOptions: {
           enabled: false,
         },
-        includeAssets: [
-          "favicons/favicon-32x32.png",
-          "favicons/apple-touch-icon-180x180.png",
-        ],
         manifest: {
           id: "/",
           name: "Hack HTU",
@@ -59,8 +60,6 @@ export default defineConfig(({ command, mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
-          navigateFallback: "/index.html",
           navigateFallbackDenylist: [/^\/api\//u, /^\/bot\//u],
         },
       }),
