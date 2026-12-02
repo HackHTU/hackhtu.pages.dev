@@ -1,8 +1,6 @@
 import { PlusIcon } from "@phosphor-icons/react";
 
 import { PwaInstall } from "@/components/pwa-install";
-import { Reveal } from "@/components/reveal";
-import { TaglineReveal } from "@/components/tagline-reveal";
 
 import { ActivityFeed } from "./activity-feed";
 import { HomeHero } from "./hero";
@@ -65,12 +63,16 @@ export const HomePage = () => (
     <HomeHero />
     <HomeWordmark />
     <section className="px-6 py-16 md:py-24">
-      <TaglineReveal />
+      <p className="mx-auto max-w-[680px] text-2xl leading-tight font-semibold text-pretty sm:text-3xl md:text-5xl md:leading-tight">
+        校园工具放在同一个站点
+        <br />
+        选课评价、请假条、定位和评论都能打开
+      </p>
     </section>
     <ActivityFeed />
     <ToolCards />
     <section className="px-6 py-16">
-      <Reveal className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-6xl">
         <h2 className="text-3xl font-semibold">怎么开始</h2>
         <ol className="border-border divide-border mt-8 grid divide-y overflow-hidden rounded-2xl border md:grid-cols-3 md:divide-x md:divide-y-0">
           {steps.map((step, index) => (
@@ -85,10 +87,10 @@ export const HomePage = () => (
             </li>
           ))}
         </ol>
-      </Reveal>
+      </div>
     </section>
     <section className="px-6 py-16">
-      <Reveal className="mx-auto grid max-w-6xl gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+      <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <div>
           <h2 className="text-3xl font-semibold">常见问题</h2>
         </div>
@@ -107,10 +109,10 @@ export const HomePage = () => (
             </details>
           ))}
         </div>
-      </Reveal>
+      </div>
     </section>
     <section className="px-6 py-24">
-      <Reveal className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-6xl">
         <div className="bg-primary text-primary-foreground rounded-2xl px-8 py-16 text-center md:py-20">
           <h2 className="mx-auto max-w-[680px] text-4xl font-semibold text-pretty">
             安装桌面
@@ -124,7 +126,7 @@ export const HomePage = () => (
             <PwaInstall />
           </div>
         </div>
-      </Reveal>
+      </div>
     </section>
   </main>
 );

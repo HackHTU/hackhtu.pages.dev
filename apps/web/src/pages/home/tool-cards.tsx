@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 import type { ComponentType } from "react";
 
-import { Reveal } from "@/components/reveal";
 import { useDarkMode } from "@/hooks/use-dark-mode";
 
 import { CampusLoginSvg } from "./illustrations/campus-login-svg";
@@ -95,61 +94,56 @@ export const ToolCards = () => {
   return (
     <section className="px-6 py-16">
       <div className="mx-auto max-w-6xl">
-        <Reveal>
-          <h2 className="text-3xl font-semibold">全部工具</h2>
-        </Reveal>
+        <h2 className="text-3xl font-semibold">全部工具</h2>
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           {tools.map((tool, index) => {
             const { Illustration } = tool;
 
             return (
-              <Reveal key={tool.href} delay={Math.min(index * 90, 450)}>
-                <Link
-                  to={tool.href}
-                  className="focus-visible:ring-ring block overflow-hidden rounded-2xl focus-visible:ring-2 focus-visible:outline-none"
+              <Link
+                key={tool.href}
+                to={tool.href}
+                className="focus-visible:ring-ring block overflow-hidden rounded-2xl focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <Suspense
+                  fallback={
+                    <div className="relative h-96 w-full">
+                      <Illustration theme={illustrationTheme} />
+                    </div>
+                  }
                 >
-                  <Suspense
-                    fallback={
-                      <div className="relative h-96 w-full">
+                  <PixelCard
+                    theme={pixelTheme}
+                    variant="blue"
+                    colors={pixelColors}
+                    origin="pointer"
+                    fade={0.82}
+                    opacity={0.35}
+                    glow={0.22}
+                    introDelay={index * 80}
+                    radius={16}
+                    noFocus
+                    className="h-96 w-full"
+                  >
+                    <div
+                      className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center p-8 pb-28"
+                      aria-hidden="true"
+                    >
+                      <div className="aspect-[4/3] h-full max-h-56 w-auto max-w-[80%]">
                         <Illustration theme={illustrationTheme} />
                       </div>
-                    }
-                  >
-                    <PixelCard
-                      theme={pixelTheme}
-                      variant="blue"
-                      colors={pixelColors}
-                      origin="pointer"
-                      fade={0.82}
-                      opacity={0.35}
-                      glow={0.22}
-                      introDelay={index * 80}
-                      radius={16}
-                      noFocus
-                      className="h-96 w-full"
-                    >
-                      <div
-                        className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center p-8 pb-28"
-                        aria-hidden="true"
-                      >
-                        <div className="aspect-[4/3] h-full max-h-56 w-auto max-w-[80%]">
-                          <Illustration theme={illustrationTheme} />
-                        </div>
+                    </div>
+                    <div className="relative z-[2] flex size-full flex-col justify-end">
+                      <div className="bg-background/90 p-6">
+                        <h3 className="text-xl font-semibold">{tool.title}</h3>
+                        <p className="text-muted-foreground mt-2 text-sm text-pretty">
+                          {tool.description}
+                        </p>
                       </div>
-                      <div className="relative z-[2] flex size-full flex-col justify-end">
-                        <div className="bg-background/90 p-6">
-                          <h3 className="text-xl font-semibold">
-                            {tool.title}
-                          </h3>
-                          <p className="text-muted-foreground mt-2 text-sm text-pretty">
-                            {tool.description}
-                          </p>
-                        </div>
-                      </div>
-                    </PixelCard>
-                  </Suspense>
-                </Link>
-              </Reveal>
+                    </div>
+                  </PixelCard>
+                </Suspense>
+              </Link>
             );
           })}
         </div>

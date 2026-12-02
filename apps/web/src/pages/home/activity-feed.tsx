@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
-import { Reveal } from "@/components/reveal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
@@ -157,7 +156,7 @@ export const ActivityFeed = () => {
 
   return (
     <section className="px-6 py-16">
-      <Reveal className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-6xl">
         <div className="mb-8 flex items-end justify-between gap-4">
           <div>
             <h2 className="text-3xl font-semibold">最新动态</h2>
@@ -240,7 +239,7 @@ export const ActivityFeed = () => {
             )
           )}
         </div>
-      </Reveal>
+      </div>
 
       <PostDetailDialog
         post={selectedPost}
