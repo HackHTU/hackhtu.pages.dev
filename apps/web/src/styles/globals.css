@@ -220,3 +220,8 @@
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
+
+/* Reveal 级联显现：延迟由组件内联的 --reveal-delay 变量提供。 */
+.reveal-delay {
+  transition-delay: var(--reveal-delay, 0ms);
+}
