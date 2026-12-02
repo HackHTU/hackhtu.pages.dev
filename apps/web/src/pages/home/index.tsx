@@ -116,9 +116,9 @@ export const HomePage = () => (
             安装桌面
           </h2>
           <p className="text-primary-foreground/70 mx-auto mt-4 max-w-[680px] text-base text-pretty">
-            Hack HTU 是
-            PWA，不用去应用商店。装好后七个工具收在一个图标里，打开和普通 App
-            一样。
+            不用去应用商店：iOS 在 Safari 里安装 PWA，安卓直接下载 APK
+            安装，也可以保存二维码发给同学。装好后七个工具收在一个图标里，打开和普通
+            App 一样。
           </p>
           <div className="mt-8">
             <PwaInstall />

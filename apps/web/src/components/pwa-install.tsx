@@ -7,6 +7,9 @@ import { cn } from "@/lib/utils";
 
 import { QrCodeDialog } from "./qr-code-dialog";
 
+/** Android 安装包（public/app.apk）。 */
+const APK_SRC = "/app.apk";
+
 const installGuides = [
   {
     key: "ios",
@@ -205,7 +208,12 @@ export const PwaInstall = () => {
             setOpen(true);
           }}
         >
-          查看安装步骤
+          安装 PWA
+        </Button>
+        <Button asChild variant="inverse">
+          <a href={APK_SRC} download="hackhtu.apk">
+            下载安卓 APK
+          </a>
         </Button>
         <Button
           type="button"
@@ -214,7 +222,7 @@ export const PwaInstall = () => {
             setQrOpen(true);
           }}
         >
-          保存二维码
+          查看二维码
         </Button>
       </div>
       {open ? (
