@@ -79,10 +79,18 @@ export const cancelPendingVerification = async (
     );
 };
 
+/**
+ * 把一条验证记录认领为「移出中」。
+ *
+ * 默认只认领 pending（超时/答错的老路径）；管理员对已通过成员的移出
+ * 传 `["pending", "passed"]`，让通过后的记录也能被认领执行。
+ * 认领中的记录（removing 且租约未到期）不会被二次认领，防止并发重复移出。
+ */
 export const claimVerificationRemoval = async (
   db: Database,
   token: string,
-  now: number
+  now: number,
+  claimable: string[] = ["pending"]
 ): Promise<boolean> => {
   const rows = await db
     .update(verifications)
@@ -91,7 +99,7 @@ export const claimVerificationRemoval = async (
       and(
         eq(verifications.token, token),
         or(
-          eq(verifications.status, "pending"),
+          inArray(verifications.status, claimable),
           and(
             eq(verifications.status, "removing"),
             lt(verifications.resolvedAt, now - REMOVAL_LEASE_MS)

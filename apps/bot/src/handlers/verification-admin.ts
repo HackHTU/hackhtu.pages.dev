@@ -67,7 +67,11 @@ const handleAdminAction = async (
     return;
   }
 
-  if (row.status !== "pending") {
+  if (
+    row.status !== "pending" &&
+    !(action === "kick" && row.status === "passed")
+  ) {
+    // 验证通过后「踢出」仍然可用：语意是移出群聊（可重新加入），不是封禁。
     await answer("这条验证已经处理过了。", false);
 
     return;
@@ -121,7 +125,10 @@ const handleAdminAction = async (
     adminId: query.from.id,
   });
 
-  const removed = await removeUnverifiedMember(bot, db, row, "kicked");
+  const removed = await removeUnverifiedMember(bot, db, row, "kicked", [
+    "pending",
+    "passed",
+  ]);
 
   if (removed) {
     try {

@@ -6,6 +6,7 @@ import type { CallbackQuery, Message, User } from "grammy/types";
 import type { BotConfig } from "../config";
 import { optionsForToken, pickQuestion, QUESTIONS } from "../config/questions";
 import type { VerificationQuestion } from "../config/questions";
+import { notifyMissingAvatarInPrivate } from "../features/profile/avatar";
 import { logInfo, logWarn } from "../lib/log";
 import { isAdmin, muteMember, unmuteMember } from "../lib/telegram";
 import { handleVerificationAdminCallback } from "./verification-admin";
@@ -151,7 +152,7 @@ export const handleNewMembers = async (
       "3. 答对后自动恢复发言",
       "",
       `请在 ${seconds} 秒内完成。答错或超时未验证会被移出群聊（不是封禁），可重新加入再验证。`,
-      "管理员也可以直接点下方「解禁」或「踢出」。",
+      "管理员也可以直接点下方「解禁」或「踢出」（验证通过后仍可使用）。",
     ].join("\n");
 
     const keyboard = new InlineKeyboard()
@@ -364,6 +365,9 @@ export const handleVerificationCallback = async (
     } catch (error) {
       logWarn("verification.unmute.failed", { chatId: row.chatId }, error);
     }
+
+    // 通过时同步检测头像：没设置就在私聊里提前告知群规。
+    await notifyMissingAvatarInPrivate(bot, row.userId);
 
     await bot.api.answerCallbackQuery(query.id, {
       text: "验证通过，欢迎加入！",

@@ -16,11 +16,12 @@ export const removeUnverifiedMember = async (
   bot: Bot,
   db: Database,
   row: VerificationRow,
-  status: "expired" | "failed" | "kicked"
+  status: "expired" | "failed" | "kicked",
+  claimable: string[] = ["pending"]
 ): Promise<boolean> => {
   const claimedAt = Date.now();
 
-  if (!(await claimVerificationRemoval(db, row.token, claimedAt))) {
+  if (!(await claimVerificationRemoval(db, row.token, claimedAt, claimable))) {
     return false;
   }
 

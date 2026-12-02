@@ -21,6 +21,46 @@ import { adminIds, kickMember } from "../../lib/telegram";
 const WARN_WINDOW_MS = 6 * 60 * 60 * 1000;
 
 /**
+ * 私聊验证通过时的头像提示。
+ *
+ * 通过群验证后立刻查一次个人头像；没设置就在私聊里提前告知群规，
+ * 不记警告计数——群内的删消息提醒和计数仍由 checkAvatar 负责。
+ * 查询失败时静默跳过，避免误报。
+ */
+export const notifyMissingAvatarInPrivate = async (
+  bot: Bot,
+  userId: number
+): Promise<void> => {
+  let totalCount: number;
+
+  try {
+    const photos = await bot.api.getUserProfilePhotos(userId, { limit: 1 });
+    totalCount = photos.total_count;
+  } catch (error) {
+    logWarn("profile.avatar.query.failed", { chatId: userId, userId }, error);
+
+    return;
+  }
+
+  if (totalCount > 0) {
+    return;
+  }
+
+  try {
+    await bot.api.sendMessage(
+      userId,
+      [
+        "你的头像还是空的，请设置头像后再发言。",
+        "群规：发言没头像会被删掉消息并提醒，累计 3 次提醒还没设置会被移出群聊。",
+      ].join("\n")
+    );
+    logInfo("profile.avatar.private.reminded", { userId });
+  } catch (error) {
+    logWarn("profile.avatar.private.send.failed", { userId }, error);
+  }
+};
+
+/**
  * 群消息发送者的头像检查（查的是个人头像，不是群头像）。
  *
  * 谁在群里发言就查一次，头像为空时先删掉这条消息，再：
