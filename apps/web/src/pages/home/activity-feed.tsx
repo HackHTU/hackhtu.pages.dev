@@ -102,9 +102,6 @@ export const ActivityFeed = () => {
         <div className="mb-8 flex items-end justify-between gap-4">
           <div>
             <h2 className="text-3xl font-semibold">工具最新动态</h2>
-            <p className="text-muted-foreground mt-2 text-sm">
-              新工具、新功能、修了什么，都在这里。点进任何一条都能直接评论。
-            </p>
           </div>
           <Button asChild variant="ghost" size="sm" className="shrink-0">
             <Link to="/pages/wall">
@@ -175,13 +172,6 @@ export const ActivityFeed = () => {
             />
           ))}
         </div>
-
-        {posts.length === 0 ? null : (
-          <p className="text-muted-foreground mt-4 flex items-center gap-2 text-xs">
-            <ChatCircleDotsIcon size={14} aria-hidden="true" />
-            评论不需要登录，通过人机验证即可发送。
-          </p>
-        )}
       </Reveal>
 
       <PostDetailDialog
