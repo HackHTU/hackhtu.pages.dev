@@ -19,7 +19,12 @@ import { collectAttachments } from "./media/attachments";
 import { availableStickers, resolveSticker } from "./media/stickers";
 import { streamableText } from "./output/directives";
 import { createDraftStream } from "./output/draft";
-import { editText, sendOutput } from "./output/send";
+import {
+  editText,
+  sendFallback,
+  sendOutput,
+  sendReplyError,
+} from "./output/send";
 
 const CHAT_TIMEOUT_MS = 35_000;
 const TYPING_REFRESH_MS = 4500;
@@ -93,6 +98,7 @@ const generateReply = async (
   let lastEdit = 0;
   let lastLength = 0;
   let raw = "";
+  let generationError: string | undefined;
 
   const onText = async (fullText: string): Promise<void> => {
     if (draft !== null) {
@@ -148,9 +154,24 @@ const generateReply = async (
     });
   } catch (error) {
     logError("ai.generate.failed", error, { chatId });
+    generationError = error instanceof Error ? error.message : String(error);
   }
 
   const streamed = draft === null ? null : await draft.finish();
+
+  if (generationError !== undefined) {
+    await sendReplyError(
+      {
+        bot,
+        chatId,
+        placeholderId: streamed?.messageId ?? placeholderId,
+        replyToId: msg.message_id,
+      },
+      generationError
+    );
+
+    return;
+  }
 
   logDebug("ai.output", { chatId, raw });
 
@@ -171,8 +192,12 @@ const generateReply = async (
   for (const item of sent) {
     // assistant 历史只存正文：带 `[时间] 奶龙(id,#id):` 行头会让模型以为
     // 自己的回复也要这么写，下一轮就开始抄格式。
-    // oxlint-disable-next-line no-await-in-loop, react-doctor/async-await-in-loop -- 顺序写入历史，保持消息顺序
-    await addHistory(db, chatId, "assistant", item.text.trim());
+    try {
+      // oxlint-disable-next-line no-await-in-loop, react-doctor/async-await-in-loop -- 顺序写入历史，保持消息顺序
+      await addHistory(db, chatId, "assistant", item.text.trim());
+    } catch (error) {
+      logError("ai.history.failed", error, { chatId });
+    }
   }
 };
 
@@ -232,6 +257,12 @@ export const replyNow = async (
     await generateReply(bot, env, db, config, msg, text, transcript);
   } catch (error) {
     logError("ai.reply.failed", error, { chatId: msg.chat.id });
+    await sendFallback({
+      bot,
+      chatId: msg.chat.id,
+      placeholderId: 0,
+      replyToId: msg.message_id,
+    });
   } finally {
     stopTyping();
   }

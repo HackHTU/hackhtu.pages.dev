@@ -1,6 +1,7 @@
 import type { Bot } from "grammy";
 
-import { logError } from "../../../lib/log";
+import { logError, logWarn } from "../../../lib/log";
+import { escapeHtml } from "../../../lib/text";
 import { parseOutput } from "./directives";
 
 const MAX_SEGMENTS = 6;
@@ -21,22 +22,27 @@ const safeEdit = async (
   chatId: number,
   messageId: number,
   text: string
-): Promise<void> => {
+): Promise<boolean> => {
   try {
     await bot.api.editMessageText(chatId, messageId, {
       markdown: clip(text),
     });
+
+    return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
 
-    if (
-      message.includes("message is not modified") ||
-      message.includes("message to edit not found")
-    ) {
-      return;
+    if (message.includes("message is not modified")) {
+      return true;
+    }
+
+    if (message.includes("message to edit not found")) {
+      return false;
     }
 
     logError("ai.edit.failed", error, { chatId, messageId });
+
+    return false;
   }
 };
 
@@ -100,17 +106,82 @@ export interface SendOutputOptions {
   resolveSticker: (emoji: string) => Promise<string | null>;
 }
 
-const sendFallback = async (
-  options: SendOutputOptions,
-  text: string
+/** 内部错误忽略后仍无输出时，只发送人设兜底，不暴露内部错误。 */
+export const sendFallback = async (
+  options: Pick<
+    SendOutputOptions,
+    "bot" | "chatId" | "placeholderId" | "replyToId"
+  >
 ): Promise<void> => {
-  if (options.placeholderId > 0) {
-    await editText(options.bot, options.chatId, options.placeholderId, text);
+  const text = "奶龙说不出话了喵～";
 
+  if (
+    options.placeholderId > 0 &&
+    (await safeEdit(options.bot, options.chatId, options.placeholderId, text))
+  ) {
     return;
   }
 
-  await sendRich(options.bot, options.chatId, text, options.replyToId);
+  try {
+    await options.bot.api.sendMessage(options.chatId, text, {
+      reply_parameters:
+        options.replyToId === undefined
+          ? undefined
+          : { message_id: options.replyToId },
+    });
+  } catch (error) {
+    logError("ai.fallback.failed", error, { chatId: options.chatId });
+  }
+};
+
+/** 仅用于生成异常：单个 spoiler 显示原始错误首行，不带人设文案。 */
+export const sendReplyError = async (
+  options: Pick<
+    SendOutputOptions,
+    "bot" | "chatId" | "placeholderId" | "replyToId"
+  >,
+  detail: string
+): Promise<void> => {
+  const summary = detail
+    .trim()
+    .split(/\r?\n/u)[0]
+    .replaceAll(/https?:\/\/[^\s<>]+/giu, "[URL redacted]")
+    .replaceAll(
+      /\b(?:bot)?\d{5,}:[A-Za-z0-9_-]{20,}/gu,
+      "[credential redacted]"
+    )
+    .replaceAll(/\bBearer\s+\S+/giu, "Bearer [credential redacted]")
+    .slice(0, 800);
+
+  const text = `<tg-spoiler>${escapeHtml(summary || "Unknown error.")}</tg-spoiler>`;
+
+  if (options.placeholderId > 0) {
+    try {
+      await options.bot.api.editMessageText(
+        options.chatId,
+        options.placeholderId,
+        text,
+        { parse_mode: "HTML" }
+      );
+
+      return;
+    } catch (error) {
+      logError("ai.error.edit.failed", error, { chatId: options.chatId });
+    }
+  }
+
+  try {
+    await options.bot.api.sendMessage(options.chatId, text, {
+      parse_mode: "HTML",
+      link_preview_options: { is_disabled: true },
+      reply_parameters:
+        options.replyToId === undefined
+          ? undefined
+          : { message_id: options.replyToId },
+    });
+  } catch (error) {
+    logError("ai.error.send.failed", error, { chatId: options.chatId });
+  }
 };
 
 /**
@@ -125,6 +196,7 @@ export const sendOutput = async (
   const actions = parseOutput(raw).flat().slice(0, MAX_SEGMENTS);
   const records: AiSentMessage[] = [];
   let emitted = 0;
+  let { placeholderId } = options;
 
   let skipText =
     options.skipFirstText === true && options.firstMessageId !== undefined;
@@ -148,36 +220,47 @@ export const sendOutput = async (
 
       let sentId: number | null = null;
 
-      if (emitted === 0 && options.placeholderId > 0) {
+      if (emitted === 0 && placeholderId > 0) {
         // oxlint-disable-next-line no-await-in-loop -- 复用占位消息
-        await safeEdit(
+        const edited = await safeEdit(
           options.bot,
           options.chatId,
-          options.placeholderId,
+          placeholderId,
           text
         );
-        sentId = options.placeholderId;
+
+        if (edited) {
+          sentId = placeholderId;
+        }
       } else {
         // oxlint-disable-next-line no-await-in-loop -- 顺序发送
         sentId = await sendRich(options.bot, options.chatId, text);
       }
 
-      emitted += 1;
-
       if (sentId !== null) {
+        emitted += 1;
         records.push({ messageId: sentId, text });
       }
     } else {
-      // oxlint-disable-next-line no-await-in-loop, react-doctor/async-await-in-loop -- 顺序发送贴纸
-      const fileId = await options.resolveSticker(action.emoji);
+      let fileId: string | null = null;
+
+      try {
+        // oxlint-disable-next-line no-await-in-loop, react-doctor/async-await-in-loop -- 顺序解析贴纸，失败不阻断后续正文
+        fileId = await options.resolveSticker(action.emoji);
+      } catch (error) {
+        logError("ai.sticker.resolve.failed", error, {
+          chatId: options.chatId,
+        });
+      }
 
       if (fileId === null) {
         continue;
       }
 
-      if (emitted === 0 && options.placeholderId > 0) {
+      if (emitted === 0 && placeholderId > 0) {
         // oxlint-disable-next-line no-await-in-loop -- 首条是贴纸时先删占位消息
-        await safeDelete(options.bot, options.chatId, options.placeholderId);
+        await safeDelete(options.bot, options.chatId, placeholderId);
+        placeholderId = 0;
       }
 
       let sentId: number | null = null;
@@ -204,8 +287,15 @@ export const sendOutput = async (
     }
   }
 
-  if (emitted === 0) {
-    await sendFallback(options, "奶龙说不出话了喵～");
+  if (
+    records.length === 0 &&
+    !(options.skipFirstText === true && options.firstMessageId !== undefined)
+  ) {
+    logWarn("ai.output.empty", {
+      chatId: options.chatId,
+      actions: actions.length,
+    });
+    await sendFallback({ ...options, placeholderId });
   }
 
   return records;
