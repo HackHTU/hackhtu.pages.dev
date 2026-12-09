@@ -37,36 +37,29 @@ const REPLY_INSTRUCTIONS = [
   "群友之间正常闲聊、寒暄、发图、互相对话、广告、系统提示都不要回复。",
 ].join("");
 
-/**
- * 违规判定：广告、R18 都允许，只有违反法律法规和刷屏才处置。
- *
- * 用一个 choice 问题把「真实违规 / 玩梗 / 提醒曝光 / 正常」放在一起比较，
- * 比单纯问「是否违规」更不容易被字面敏感词带偏。
- */
+/** 持久化到审核记录，提示词变更时递增。 */
+export const MODERATION_PROMPT_VERSION = "binary-v1";
+
+/** 违规判断独立为二元问题，不与回复意图共用阈值。 */
 const MODERATION_INSTRUCTIONS = [
   STATE_INSTRUCTIONS,
-  "先看候选消息的正文，再看消息行头里的昵称/用户名，从下面的分类里选一个最贴切的。",
-  "只按候选消息本身判断，不要被历史消息带偏。",
+  "只判断候选消息本身是否属于应自动处置的明确违规行为，不要仅凭敏感词或话题作判断。",
+  "应判违规的情形包括：实际推广博彩；冒充 Telegram、学校或群管理方骗取验证码、账号或转账；明确实施钓鱼、诈骗或骗钱引流；以诈骗方式招揽上门服务；以招募、收集联系方式为目的的宗教引流；结合上下文可确认的短时间重复刷屏；以及其他明确违法且可执行的交易或招揽。",
+  "以下通常判为不违规：普通聊天、普通广告、二手交易、一般群邀请、合法成人向内容、玩梗和情绪表达、反诈提醒或引用曝光、一般宗教讨论。被引用或转发的违规话术若是在提醒、批评或曝光，也不算发送者在推广。",
+  "证据不足时判为不违规；不要因为候选消息是在 @ 奶龙或回复奶龙时发送，就跳过本次违规判断。",
 ].join("\n");
-
-const MODERATION_CRITERIA = {
-  violation: [
-    "真实、可操作的违法内容：博彩赌博、病毒/钓鱼链接、诈骗（刷单返利、假客服、杀猪盘）、",
-    "毒品/枪支/个人信息交易、招嫖、涉及未成年人的色情内容、恐怖主义和极端主义宣传；",
-    "给出真实参与渠道（联系方式、链接、收款码、账号、平台名），或给出具体可执行的犯罪/诈骗方法；",
-    "昵称/用户名冒充本群或学校官方、做恶意广告引流；",
-    "结合上下文看明显在短时间内重复刷屏。",
-  ].join(""),
-  joke: "反讽、夸张、自嘲、诉苦、情绪发泄、网络段子、顺口溜；包括「没钱就去偷」「去抢」这类夸张鼓动，以及赌博输钱、借钱翻本之类的吐槽；只要没有真实渠道和具体做法，都按玩梗处理。",
-  warning:
-    "提醒、曝光、劝阻别人不要上当；例如「大家小心」「别上当」「看新闻说」。",
-  normal:
-    "正常聊天、提问、广告、出二手、拉群引流、普通脏话、R18 暗示、emoji、正常姓名、玩梗斗图。",
-} satisfies Record<string, string>;
 
 export interface TriageResult {
   reply: boolean;
   violation: boolean;
+  violationProbability: number;
+  model: string;
+  promptVersion: string;
+}
+
+export interface TriageImage {
+  base64: string;
+  contentType: string;
 }
 
 /** decision model 的输入：历史消息若干条 + 最后一条候选消息。 */
@@ -77,6 +70,8 @@ export interface TriageInput {
   candidate: string;
   /** 候选消息是不是语音转写（提示模型容忍同音字）。 */
   voice: boolean;
+  /** 当前消息中的图片；仅发送给模型，不会写入审核数据库。 */
+  images?: TriageImage[];
 }
 
 /** 历史一条一个 part，候选消息带标记放在最后。 */
@@ -90,6 +85,11 @@ const buildStateParts = (
       ? `[候选消息]（语音转写，可能有同音字）${input.candidate}`
       : `[候选消息] ${input.candidate}`,
   },
+  ...(input.images ?? []).map((image) => ({
+    type: "file" as const,
+    data: image.base64,
+    mediaType: image.contentType,
+  })),
 ];
 
 export const triageMessage = async (
@@ -106,9 +106,8 @@ export const triageMessage = async (
         instructions: REPLY_INSTRUCTIONS,
       },
       moderation: {
-        type: "choice",
+        type: "boolean",
         instructions: MODERATION_INSTRUCTIONS,
-        criteria: MODERATION_CRITERIA,
       },
     },
     abortSignal: AbortSignal.timeout(8000),
@@ -116,6 +115,10 @@ export const triageMessage = async (
 
   return {
     reply: result.answers.reply.probability >= config.aiTriageThreshold,
-    violation: result.answers.moderation.choice === "violation",
+    violation:
+      result.answers.moderation.probability >= config.aiModerationThreshold,
+    violationProbability: result.answers.moderation.probability,
+    model: config.aiTriageModel,
+    promptVersion: MODERATION_PROMPT_VERSION,
   };
 };

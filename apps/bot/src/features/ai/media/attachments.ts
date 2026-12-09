@@ -4,6 +4,7 @@ import {
   parseCapabilities,
   safeUrl,
 } from "@hackhtu/ai";
+import type { TriageImage } from "@hackhtu/ai";
 import type { FilePart } from "ai";
 import type { Bot } from "grammy";
 import type { Message } from "grammy/types";
@@ -11,11 +12,22 @@ import type { Message } from "grammy/types";
 import { hasText } from "../../../config";
 import type { BotConfig } from "../../../config";
 import type { Bindings } from "../../../env";
-import { documentToMarkdown, telegramImage, transcribeAudio } from "./telegram";
+import {
+  documentToMarkdown,
+  telegramImage,
+  telegramImageData,
+  transcribeAudio,
+} from "./telegram";
 
 const MAX_URLS = 2;
 const MAX_IMAGES = 2;
 const PAGE_CHARS = 2000;
+
+const MODERATION_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
 
 const SUPPORTED_DOCUMENTS = new Set([
   "application/pdf",
@@ -171,6 +183,47 @@ export const transcribeVoice = async (
   }
 
   return await transcribeAudio(bot, env.AI, token, voice.file_id);
+};
+
+/**
+ * 为违规 triage 读取候选消息本身的图片；图片只发给模型，不写入 D1。
+ * Telegram 照片只取最大尺寸，图片文件只取一个，避免超过 Clef 的输入限制。
+ */
+export const collectModerationImages = async (
+  bot: Bot,
+  env: Bindings,
+  config: BotConfig,
+  msg: Message
+): Promise<TriageImage[]> => {
+  const capabilities = parseCapabilities(config.aiCapabilities);
+  const token = env.BOT_TOKEN ?? "";
+
+  if (capabilities.image && hasText(token)) {
+    const photo = msg.photo?.at(-1);
+    const { document } = msg;
+    let file: { id: string; type: string } | null = null;
+
+    if (photo !== undefined) {
+      file = { id: photo.file_id, type: "image/jpeg" };
+    } else if (
+      document?.mime_type?.startsWith("image/") === true &&
+      MODERATION_IMAGE_TYPES.has(document.mime_type)
+    ) {
+      file = { id: document.file_id, type: document.mime_type };
+    }
+
+    if (file === null) {
+      return [];
+    }
+
+    const image = await telegramImageData(bot, token, file.id, file.type);
+
+    return image === null
+      ? []
+      : [{ base64: image.base64, contentType: image.mediaType }];
+  }
+
+  return [];
 };
 
 /**

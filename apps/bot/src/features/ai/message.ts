@@ -114,6 +114,21 @@ export const withModerationContext = (
     );
   }
 
+  if (msg.forward_origin !== undefined) {
+    extras.push(`  （转发消息，来源类型：${msg.forward_origin.type}）`);
+  }
+
+  if (msg.contact !== undefined) {
+    extras.push("  （共享联系人卡片；不读取或保存电话号码）");
+  }
+
+  if (
+    msg.photo !== undefined ||
+    msg.document?.mime_type?.startsWith("image/") === true
+  ) {
+    extras.push("  （图片附件）");
+  }
+
   return extras.length === 0 ? rendered : [rendered, ...extras].join("\n");
 };
 

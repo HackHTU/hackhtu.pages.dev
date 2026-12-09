@@ -13,6 +13,7 @@ import { logDebug, logInfo, logWarn } from "../lib/log";
 import { isMemberOfAnyChat } from "../lib/telegram";
 import { handleCleanCommand } from "./clean";
 import { handleAdminCommand, moderateMessage } from "./moderation";
+import { handleModerationReviewCallback } from "./moderation-review";
 import {
   handleNewMembers,
   handlePrivateStart,
@@ -31,6 +32,7 @@ const HELP_TEXT = [
   "- /ban [分钟]：回复某人或 /ban <用户ID> [分钟] 禁言",
   "- /banl：回复某人或 /banl <用户ID> 踢出群聊",
   "- /unban：回复某人或 /unban <用户ID> 解除禁言/封禁",
+  "- /review：管理员审核自动判定样本并标注（不会改变原处置）",
   "- /clean：清空本会话的 AI 聊天记录和摘要（群聊仅管理员可用）",
   "- /soutu：回复图片后使用识图",
   "- 发送带追踪参数的链接会自动回复清理后的内容",
@@ -187,12 +189,10 @@ const handleGroupMessage = async (
 
   const cleaned = await handleLinkCleaner(bot, msg);
 
-  // 清理链接后已经回复过；除非消息本身 @ 了奶龙或是在回复它，否则不再触发 AI。
-  if (cleaned && !isDirectAttention(bot, msg)) {
-    return;
-  }
-
-  await handleAiMessage(bot, env, db, config, msg);
+  // 清理链接后已有答复；仍跑违规判断与抽样记录，但不再生成重复答复。
+  await handleAiMessage(bot, env, db, config, msg, {
+    suppressReply: cleaned && !isDirectAttention(bot, msg),
+  });
 };
 
 export const handleUpdate = async (
@@ -210,15 +210,23 @@ export const handleUpdate = async (
       data: update.callback_query.data,
     });
 
-    // 违规通知上的按钮先处理；不是这类回调再进验证流程。
-    const moderated = await handleModerationCallback(
+    // 审核标注与违规处置按钮都先处理；其他回调再进入验证流程。
+    const reviewed = await handleModerationReviewCallback(
       bot,
       db,
       update.callback_query
     );
 
-    if (!moderated) {
-      await handleVerificationCallback(bot, db, update.callback_query);
+    if (!reviewed) {
+      const moderated = await handleModerationCallback(
+        bot,
+        db,
+        update.callback_query
+      );
+
+      if (!moderated) {
+        await handleVerificationCallback(bot, db, update.callback_query);
+      }
     }
 
     return;

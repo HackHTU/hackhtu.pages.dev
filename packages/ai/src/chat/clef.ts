@@ -29,6 +29,12 @@ const responseSchema = z.object({
 
 const instructionsSchema = z.string();
 
+const imagePartSchema = z.object({
+  type: z.literal("file"),
+  data: z.string(),
+  mediaType: z.string().startsWith("image/"),
+});
+
 interface NoulQuestion {
   type: "noul";
   instructions: string;
@@ -80,6 +86,21 @@ export const createClefDecisionModel = (
         // state 的每个 part 是一条消息，用空行隔开，保持消息边界可见。
         .join("\n\n");
 
+      const images = options.state.flatMap((part) => {
+        const parsedImage = imagePartSchema.safeParse(part);
+
+        if (!parsedImage.success) {
+          return [];
+        }
+
+        return [
+          {
+            content_type: parsedImage.data.mediaType,
+            base64: parsedImage.data.data,
+          },
+        ];
+      });
+
       const questions: Record<string, ClefQuestion> = {};
 
       for (const [id, question] of Object.entries(options.questions)) {
@@ -110,6 +131,7 @@ export const createClefDecisionModel = (
         model: modelName,
         state,
         questions,
+        images: images.length > 0 ? images : undefined,
       });
 
       const parsed = responseSchema.safeParse(response);

@@ -134,8 +134,9 @@ export const getConfig = (env: Bindings): BotConfig => {
     verifyTimeoutMs: parseNumber(env.VERIFY_TIMEOUT_SECONDS, 120) * 1000,
     aiContextTokenLimit: parseNumber(env.AI_CONTEXT_TOKEN_LIMIT, 8000),
     aiModel: env.AI_MODEL ?? "@cf/google/gemma-4-26b-a4b-it",
-    aiTriageModel: env.AI_TRIAGE_MODEL ?? "@cf/cloudflare/clef-omni",
+    aiTriageModel: env.AI_TRIAGE_MODEL ?? "@cf/cloudflare/clef-flash",
     aiTriageThreshold: parseNumber(env.AI_TRIAGE_THRESHOLD, 0.5),
+    aiModerationThreshold: parseNumber(env.AI_MODERATION_THRESHOLD, 0.5),
     aiMemoryLimit: parseNumber(env.AI_MEMORY_LIMIT, 4000),
     aiReasoning: hasText(env.AI_REASONING) ? env.AI_REASONING : "off",
     aiCapabilities:

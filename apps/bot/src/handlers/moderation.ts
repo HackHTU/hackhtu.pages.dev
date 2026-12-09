@@ -8,6 +8,7 @@ import { z } from "zod";
 import { BANNED_KEYWORDS } from "../config";
 import type { BotConfig } from "../config";
 import { moderationText } from "../features/ai/message";
+import { saveModerationAudit } from "../features/moderation-audit";
 import { logInfo, logWarn } from "../lib/log";
 import {
   adminIds,
@@ -16,6 +17,7 @@ import {
   muteMember,
   unmuteMember,
 } from "../lib/telegram";
+import { handleReviewCommand } from "./moderation-review";
 import { handleViolation } from "./violation";
 
 const resolvePending = async (
@@ -44,6 +46,7 @@ const resolvePending = async (
 const MUTE_COMMANDS = new Set(["/ban", "/mute"]);
 const KICK_COMMANDS = new Set(["/banl", "/kick"]);
 const UNBAN_COMMANDS = new Set(["/unban", "/unmute"]);
+const REVIEW_COMMAND = "/review";
 
 interface CommandParts {
   command: string;
@@ -279,7 +282,8 @@ export const handleAdminCommand = async (
   const isModerationCommand =
     MUTE_COMMANDS.has(command) ||
     KICK_COMMANDS.has(command) ||
-    UNBAN_COMMANDS.has(command);
+    UNBAN_COMMANDS.has(command) ||
+    command === REVIEW_COMMAND;
 
   if (!isModerationCommand) {
     return false;
@@ -313,6 +317,12 @@ export const handleAdminCommand = async (
 
   if (KICK_COMMANDS.has(command)) {
     await handleKick(bot, msg, args);
+
+    return true;
+  }
+
+  if (command === REVIEW_COMMAND) {
+    await handleReviewCommand(bot, db, msg);
 
     return true;
   }
@@ -357,6 +367,21 @@ export const moderateMessage = async (
     userId: sender.id,
     keyword: hit,
   });
+
+  try {
+    await saveModerationAudit(db, {
+      chatId: msg.chat.id,
+      messageId: msg.message_id,
+      userId: sender.id,
+      candidate: text,
+      context: [],
+      decision: "violation",
+      source: "keyword",
+      promptVersion: "keyword-v1",
+    });
+  } catch (error) {
+    logWarn("moderation.audit.failed", { chatId: msg.chat.id }, error);
+  }
 
   return await handleViolation(
     bot,

@@ -12,6 +12,7 @@ export {
   aiMemory,
   aiSummary,
   botMeta,
+  moderationAudits,
   moderationStrikes,
   rssHistory,
   verifications,

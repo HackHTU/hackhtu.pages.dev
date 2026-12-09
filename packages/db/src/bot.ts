@@ -2,8 +2,10 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   text,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
 /**
@@ -90,6 +92,43 @@ export const moderationStrikes = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
   },
   (table) => [primaryKey({ columns: [table.chatId, table.userId] })]
+);
+
+/**
+ * 违规审核样本：保存模型拦截事件，以及少量模型放行样本，供管理员标注。
+ * 正文和上下文由写入端限长，原始媒体不入库。
+ */
+export const moderationAudits = sqliteTable(
+  "moderation_audits",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    chatId: integer("chat_id").notNull(),
+    messageId: integer("message_id").notNull(),
+    userId: integer("user_id"),
+    candidate: text("candidate").notNull(),
+    context: text("context").notNull(),
+    decision: text("decision").notNull(),
+    source: text("source").notNull(),
+    model: text("model"),
+    probability: real("probability"),
+    promptVersion: text("prompt_version").notNull(),
+    label: text("label"),
+    reviewedBy: integer("reviewed_by"),
+    reviewedAt: integer("reviewed_at"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("idx_moderation_audits_message").on(
+      table.chatId,
+      table.messageId
+    ),
+    index("idx_moderation_audits_review").on(
+      table.chatId,
+      table.label,
+      table.createdAt
+    ),
+    index("idx_moderation_audits_created").on(table.createdAt),
+  ]
 );
 
 /**

@@ -7,6 +7,7 @@ export interface AiConfig {
   aiModel: string;
   aiTriageModel: string;
   aiTriageThreshold: number;
+  aiModerationThreshold: number;
   aiContextTokenLimit: number;
   aiMemoryLimit: number;
   aiReasoning: string;

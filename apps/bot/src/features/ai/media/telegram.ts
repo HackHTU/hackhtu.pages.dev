@@ -56,19 +56,32 @@ const telegramFileBytes = async (
   }
 };
 
-export const telegramImage = async (
+export const telegramImageData = async (
   bot: Bot,
   token: string,
   fileId: string,
   mimeType: string
-): Promise<FilePart | null> => {
+): Promise<{ base64: string; mediaType: string } | null> => {
   const bytes = await telegramFileBytes(bot, token, fileId, IMAGE_BYTES_LIMIT);
 
   if (bytes === null) {
     return null;
   }
 
-  return { type: "file", data: toBase64(bytes), mediaType: mimeType };
+  return { base64: toBase64(bytes), mediaType: mimeType };
+};
+
+export const telegramImage = async (
+  bot: Bot,
+  token: string,
+  fileId: string,
+  mimeType: string
+): Promise<FilePart | null> => {
+  const image = await telegramImageData(bot, token, fileId, mimeType);
+
+  return image === null
+    ? null
+    : { type: "file", data: image.base64, mediaType: image.mediaType };
 };
 
 /** 用 Whisper 把语音/音频转成文字；失败时保留 `[语音]` 占位。 */

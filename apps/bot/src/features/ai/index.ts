@@ -10,7 +10,8 @@ import type { BotConfig } from "../../config";
 import type { Bindings } from "../../env";
 import { handleViolation } from "../../handlers/violation";
 import { logDebug, logError, logInfo, logWarn } from "../../lib/log";
-import { transcribeVoice } from "./media/attachments";
+import { saveModerationAudit } from "../moderation-audit";
+import { collectModerationImages, transcribeVoice } from "./media/attachments";
 import {
   hasContent,
   hasMedia,
@@ -21,8 +22,8 @@ import {
 import { replyNow } from "./reply";
 import { isMessageDone, markMessageDone } from "./state";
 
-const TRIAGE_ROWS = 24;
-const TRIAGE_CHARS = 8000;
+const TRIAGE_ROWS = 5;
+const TRIAGE_CHARS = 4000;
 
 /**
  * 组装 decision model 的输入：从聊天记录里取最近的上下文消息，
@@ -32,7 +33,8 @@ const buildTriageInput = async (
   db: Database,
   chatId: number,
   candidate: string,
-  voice: boolean
+  voice: boolean,
+  images: TriageInput["images"]
 ): Promise<TriageInput> => {
   const rows = await db
     .select({ content: aiContext.content })
@@ -56,18 +58,19 @@ const buildTriageInput = async (
     history.unshift(line);
   }
 
-  return { history, candidate, voice };
+  return { history, candidate, voice, images };
 };
 
 export interface AiMessageOptions {
   /** 群聊里是否因为 @ / 引用而必须回复。私聊恒为 true。 */
   force?: boolean;
+  /** 消息已被其他功能回复时，仍审核但不再生成第二条回复。 */
+  suppressReply?: boolean;
 }
 
 /**
- * 直接叫奶龙的路径：私聊、@bot、回复 bot。
- *
- * 这条路径默认回复，不再看关键词、也不问 decision model。
+ * 识别直接叫奶龙的路径：私聊、@bot、回复 bot。
+ * 群聊依然先经过违规判断，只强制回复意图。
  */
 export const isDirectAttention = (bot: Bot, msg: Message): boolean => {
   if (msg.chat.type === "private") {
@@ -91,28 +94,26 @@ export const isDirectAttention = (bot: Bot, msg: Message): boolean => {
 /** 群聊里要不要回复、是否违规；两个问题交给同一次 decision model 调用。 */
 const decideTriage = async (
   env: Bindings,
-  db: Database,
   config: BotConfig,
-  msg: Message,
-  candidate: string,
-  voice: boolean
-): Promise<TriageResult> => {
+  chatId: number,
+  input: TriageInput
+): Promise<TriageResult | null> => {
   // 白名单群、发送者是真人这两个前提，已经在 handlers/update.ts 里过滤过了。
   try {
-    const input = await buildTriageInput(db, msg.chat.id, candidate, voice);
     const result = await triageMessage(env, config, input);
 
     logDebug("ai.triage", {
-      chatId: msg.chat.id,
+      chatId,
       reply: result.reply,
       violation: result.violation,
+      violationProbability: result.violationProbability,
     });
 
     return result;
   } catch (error) {
-    logWarn("ai.triage.failed", { chatId: msg.chat.id }, error);
+    logWarn("ai.triage.failed", { chatId }, error);
 
-    return { reply: false, violation: false };
+    return null;
   }
 };
 
@@ -128,11 +129,45 @@ const gateGroupMessage = async (
   config: BotConfig,
   msg: Message,
   candidate: string,
-  voice: boolean
+  voice: boolean,
+  direct: boolean,
+  images: TriageInput["images"]
 ): Promise<GateResult> => {
-  const triage = await decideTriage(env, db, config, msg, candidate, voice);
+  const input = await buildTriageInput(
+    db,
+    msg.chat.id,
+    candidate,
+    voice,
+    images
+  );
+
+  const triage = await decideTriage(env, config, msg.chat.id, input);
+
+  if (triage === null) {
+    return "quiet";
+  }
+
+  const audit = async (decision: "violation" | "allowed"): Promise<void> => {
+    try {
+      await saveModerationAudit(db, {
+        chatId: msg.chat.id,
+        messageId: msg.message_id,
+        userId: msg.from?.id,
+        candidate,
+        context: input.history,
+        decision,
+        source: "model",
+        model: triage.model,
+        probability: triage.violationProbability,
+        promptVersion: triage.promptVersion,
+      });
+    } catch (error) {
+      logWarn("moderation.audit.failed", { chatId: msg.chat.id }, error);
+    }
+  };
 
   if (triage.violation) {
+    await audit("violation");
     logInfo("ai.violation", { chatId: msg.chat.id, fromId: msg.from?.id });
 
     await handleViolation(bot, db, msg, config, "疑似违规内容（模型判定）");
@@ -140,12 +175,14 @@ const gateGroupMessage = async (
     return "violation";
   }
 
-  return triage.reply ? "reply" : "quiet";
+  await audit("allowed");
+
+  return direct || triage.reply ? "reply" : "quiet";
 };
 
 /**
  * 群聊/私聊的 AI 入口：
- * 1. 群聊先让 decision model 结合上下文判断要不要回复、候选消息是否违规；
+ * 1. 群聊先让 decision model 结合上下文判断候选消息是否违规，再单独判断要不要回复；
  * 2. 把这条消息按聊天记录格式写入历史（违规消息除外）；
  * 3. 跑 AI SDK 对话（带工具），第一段正文到达时建消息并流式编辑；
  * 4. 把机器人自己发的消息写回历史。
@@ -184,7 +221,7 @@ export const handleAiMessage = async (
 
   const direct = options.force === true || isDirectAttention(bot, msg);
 
-  if (!hasContent(text, transcript) && (!hasMedia(msg) || !direct)) {
+  if (!hasContent(text, transcript) && !hasMedia(msg)) {
     return;
   }
 
@@ -198,7 +235,14 @@ export const handleAiMessage = async (
   const isPrivate = msg.chat.type === "private";
   const isVoice = msg.voice !== undefined || msg.audio !== undefined;
 
+  const shouldStoreHistory =
+    hasContent(text, transcript) || (direct && hasMedia(msg));
+
   const storeHistory = async (): Promise<void> => {
+    if (!shouldStoreHistory) {
+      return;
+    }
+
     try {
       await addHistory(db, msg.chat.id, "user", rendered);
     } catch (error) {
@@ -206,10 +250,11 @@ export const handleAiMessage = async (
     }
   };
 
-  // @bot / 回复 bot / 私聊直接回复；其余群聊消息交给 decision model。
+  // 私聊直接回复；群聊无论是否直接 @ / 回复机器人，都先做违规判断。
   let gate: GateResult = "reply";
 
-  if (!direct && !isPrivate) {
+  if (!isPrivate) {
+    const images = await collectModerationImages(bot, env, config, msg);
     gate = await gateGroupMessage(
       bot,
       env,
@@ -217,7 +262,9 @@ export const handleAiMessage = async (
       config,
       msg,
       candidate,
-      isVoice
+      isVoice,
+      direct,
+      images
     );
   }
 
@@ -229,7 +276,7 @@ export const handleAiMessage = async (
 
   await storeHistory();
 
-  if (gate === "quiet") {
+  if (gate === "quiet" || options.suppressReply === true) {
     await markMessageDone(db, msg.chat.id, msg.message_id);
 
     return;
