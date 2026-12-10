@@ -16,9 +16,18 @@ export { createTools } from "./chat/tools";
 
 export type { AiToolContext } from "./chat/tools";
 
-export { MODERATION_PROMPT_VERSION, triageMessage } from "./chat/triage";
+export {
+  classifyModerationSignals,
+  MODERATION_PROMPT_VERSION,
+  triageMessage,
+} from "./chat/triage";
 
-export type { TriageImage, TriageInput, TriageResult } from "./chat/triage";
+export type {
+  ModerationSignals,
+  TriageImage,
+  TriageInput,
+  TriageResult,
+} from "./chat/triage";
 
 export { compressLastMessage } from "./context/compress";
 

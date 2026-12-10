@@ -11,6 +11,7 @@ import type { Bindings } from "../../env";
 import { handleViolation } from "../../handlers/violation";
 import { logDebug, logError, logInfo, logWarn } from "../../lib/log";
 import { saveModerationAudit } from "../moderation-audit";
+import { moderationReasonOf } from "../moderation-category";
 import { collectModerationImages, transcribeVoice } from "./media/attachments";
 import {
   hasContent,
@@ -159,6 +160,7 @@ const gateGroupMessage = async (
         source: "model",
         model: triage.model,
         probability: triage.violationProbability,
+        signals: triage.violationSignals,
         promptVersion: triage.promptVersion,
       });
     } catch (error) {
@@ -170,7 +172,13 @@ const gateGroupMessage = async (
     await audit("violation");
     logInfo("ai.violation", { chatId: msg.chat.id, fromId: msg.from?.id });
 
-    await handleViolation(bot, db, msg, config, "疑似违规内容（模型判定）");
+    await handleViolation(
+      bot,
+      db,
+      msg,
+      config,
+      moderationReasonOf(triage.violationSignals, config.aiModerationThreshold)
+    );
 
     return "violation";
   }

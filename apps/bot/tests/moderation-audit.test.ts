@@ -6,6 +6,7 @@ import type { Database } from "@hackhtu/db";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import type { Bot } from "grammy";
 import type { CallbackQuery } from "grammy/types";
+import { z } from "zod";
 
 import {
   labelModerationAudit,
@@ -37,6 +38,7 @@ const setup = () => {
     source TEXT NOT NULL,
     model TEXT,
     probability REAL,
+    signals TEXT,
     prompt_version TEXT NOT NULL,
     label TEXT,
     reviewed_by INTEGER,
@@ -66,7 +68,14 @@ const audit = {
   source: "model" as const,
   model: "@cf/cloudflare/clef-flash",
   probability: 0.83,
-  promptVersion: "binary-v1",
+  signals: {
+    fraudOrImpersonation: 0.83,
+    gamblingPromotion: 0.02,
+    illegalTrade: 0.01,
+    religiousRecruitment: 0.03,
+    repeatedSpam: 0.04,
+  },
+  promptVersion: "dimensions-v1",
 };
 
 checks.test("放行抽样稳定且接近 5%", () => {
@@ -95,6 +104,12 @@ checks.test("保存时限长、匿名化、去重并只保留最近五条上下�
   checks.expect(row?.context).not.toContain("(123,#");
   checks.expect(JSON.parse(row?.context ?? "[]")).toHaveLength(5);
   checks.expect(row?.probability).toBe(0.83);
+
+  const savedSignals = z
+    .object({ fraudOrImpersonation: z.number() })
+    .parse(JSON.parse(row?.signals ?? "{}"));
+
+  checks.expect(savedSignals.fraudOrImpersonation).toBe(0.83);
 });
 
 checks.test("只存 5% 放行样本，并在写入时清理 90 天前数据", async () => {

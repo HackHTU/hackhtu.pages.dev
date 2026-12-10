@@ -2,6 +2,7 @@ import type { Database } from "@hackhtu/db";
 import { InlineKeyboard } from "grammy";
 import type { Bot } from "grammy";
 import type { CallbackQuery, Message } from "grammy/types";
+import { z } from "zod";
 
 import {
   labelModerationAudit,
@@ -12,6 +13,15 @@ import { adminIds } from "../lib/telegram";
 import { escapeHtml } from "../lib/text";
 
 const REVIEW_CALLBACK = /^audit:(?<id>\d+):(?<label>violation|allowed)$/u;
+const signalSchema = z.record(z.string(), z.number());
+
+const SIGNAL_LABELS = new Map([
+  ["fraudOrImpersonation", "诈骗/冒充"],
+  ["gamblingPromotion", "博彩推广"],
+  ["illegalTrade", "非法交易"],
+  ["religiousRecruitment", "宗教招募"],
+  ["repeatedSpam", "重复刷屏"],
+]);
 
 const parsedContext = (raw: string): string[] => {
   try {
@@ -22,6 +32,29 @@ const parsedContext = (raw: string): string[] => {
       : [];
   } catch {
     return [];
+  }
+};
+
+const signalSummary = (raw: string | null): string => {
+  if (raw === null) {
+    return "无";
+  }
+
+  try {
+    const parsed = signalSchema.safeParse(JSON.parse(raw));
+
+    if (!parsed.success) {
+      return "无";
+    }
+
+    return Object.entries(parsed.data)
+      .map(
+        ([name, score]) =>
+          `${SIGNAL_LABELS.get(name) ?? name} ${score.toFixed(2)}`
+      )
+      .join(" · ");
+  } catch {
+    return "无";
   }
 };
 
@@ -59,6 +92,7 @@ const showNextReview = async (
   const details = [
     `<b>待审核 #${row.id}</b>（${source}判定：${row.decision === "violation" ? "违规" : "放行"}）`,
     `模型：${escapeHtml(row.model ?? "无")}；违规概率：${probability}；提示版本：${escapeHtml(row.promptVersion)}`,
+    `维度分数：${escapeHtml(signalSummary(row.signals))}`,
     `<tg-spoiler>${escapeHtml(excerpt)}</tg-spoiler>`,
     "请判断原消息是否违规；标注只用于评估，不会改变警告或封禁。",
   ].join("\n");

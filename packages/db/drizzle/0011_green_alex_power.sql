@@ -1,0 +1,1 @@
+ALTER TABLE `moderation_audits` ADD `signals` text;

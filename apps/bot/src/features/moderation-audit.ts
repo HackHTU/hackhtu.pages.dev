@@ -22,6 +22,7 @@ export interface ModerationAuditInput {
   source: ModerationAuditSource;
   model?: string;
   probability?: number;
+  signals?: Record<string, number>;
   promptVersion: string;
 }
 
@@ -83,6 +84,8 @@ export const saveModerationAudit = async (
       source: input.source,
       model: input.model ?? null,
       probability: input.probability ?? null,
+      signals:
+        input.signals === undefined ? null : JSON.stringify(input.signals),
       promptVersion: input.promptVersion,
       label: null,
       reviewedBy: null,

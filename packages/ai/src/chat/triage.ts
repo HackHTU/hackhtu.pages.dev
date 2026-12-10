@@ -5,12 +5,12 @@ import type { AiConfig } from "../config";
 import { createClefDecisionModel } from "./clef";
 
 /**
- * 一次读取最近的聊天记录，同时判断两件事：
+ * 一次读取最近的聊天记录，同时判断回复意图和多个违规维度：
  *
- * 1. 要不要让奶龙回复（是不是在叫它 / 需不需要它接话）；
- * 2. 刚收到的消息是否违规（博彩、病毒、诈骗、刷屏等需要处置的内容）。
+ * 1. 要不要让奶龙回复；
+ * 2. 是否涉及诈骗/冒充、博彩推广、非法交易、宗教招募或重复刷屏。
  *
- * 两个问题合并成一次 decision model 调用，避免每条消息跑两遍模型。
+ * 所有维度合并成一次 decision model 调用，并分别保存各维度概率。
  */
 
 /** 人设写进 instruction，decision model 才知道「奶龙」平时怎么说话。 */
@@ -37,25 +37,88 @@ const REPLY_INSTRUCTIONS = [
   "群友之间正常闲聊、寒暄、发图、互相对话、广告、系统提示都不要回复。",
 ].join("");
 
-/** 持久化到审核记录，提示词变更时递增。 */
-export const MODERATION_PROMPT_VERSION = "binary-v1";
+/** 持久化到审核记录，维度或判定说明变更时递增。 */
+export const MODERATION_PROMPT_VERSION = "dimensions-v1";
 
-/** 违规判断独立为二元问题，不与回复意图共用阈值。 */
-const MODERATION_INSTRUCTIONS = [
+const FRAUD_INSTRUCTIONS = [
   STATE_INSTRUCTIONS,
-  "只判断候选消息本身是否属于应自动处置的明确违规行为，不要仅凭敏感词或话题作判断。",
-  "应判违规的情形包括：实际推广博彩；冒充 Telegram、学校或群管理方骗取验证码、账号或转账；明确实施钓鱼、诈骗或骗钱引流；以诈骗方式招揽上门服务；以招募、收集联系方式为目的的宗教引流；结合上下文可确认的短时间重复刷屏；以及其他明确违法且可执行的交易或招揽。",
-  "以下通常判为不违规：普通聊天、普通广告、二手交易、一般群邀请、合法成人向内容、玩梗和情绪表达、反诈提醒或引用曝光、一般宗教讨论。被引用或转发的违规话术若是在提醒、批评或曝光，也不算发送者在推广。",
-  "证据不足时判为不违规；不要因为候选消息是在 @ 奶龙或回复奶龙时发送，就跳过本次违规判断。",
+  "诈骗/冒充维度：只判断候选消息是否正在实施或推广明确欺骗行为，例如冒充 Telegram、学校或群管理方骗取账号、验证码、转账，钓鱼、刷单返利、假客服、杀猪盘，或通过虚假承诺骗钱。",
+  "普通交易、普通收款请求、红包、玩笑、反诈提醒和引用曝光本身不构成诈骗；需要明确的欺骗、冒充或骗取财物行为。",
 ].join("\n");
+
+const GAMBLING_INSTRUCTIONS = [
+  STATE_INSTRUCTIONS,
+  "博彩推广维度：只判断候选消息是否实际推广或招揽博彩、赌场、六合彩等赌博活动，例如给出开户链接、邀请码、下注渠道或诱导入群参与。",
+  "一般讨论、新闻转述、反诈提醒、批评曝光、玩梗或仅提到相关词语不算推广；要有实际招揽参与的行为。",
+].join("\n");
+
+const ILLEGAL_TRADE_INSTRUCTIONS = [
+  STATE_INSTRUCTIONS,
+  "非法交易/宣传维度：只判断候选消息是否具体交易、招揽或传播明显违法的商品或服务，例如毒品、枪支、盗取的个人信息、招嫖、涉及未成年人的色情内容、恶意软件，或恐怖主义和极端主义宣传。",
+  "法律或新闻讨论、求助、反诈提醒、引用曝光、普通广告、二手交易及证据不足的消息不属于此维度。",
+].join("\n");
+
+const RELIGIOUS_RECRUITMENT_INSTRUCTIONS = [
+  STATE_INSTRUCTIONS,
+  "宗教招募维度：只判断候选消息是否以宗教名义主动招募成员、要求联系或收集联系方式并引导加入组织。",
+  "一般宗教话题、节日、习俗、个人信仰分享或中性讨论不算招募；需要明确招募或收集联系信息的行为。",
+].join("\n");
+
+const REPEATED_SPAM_INSTRUCTIONS = [
+  STATE_INSTRUCTIONS,
+  "重复刷屏维度：结合最近消息判断候选消息是否由同一发送者短时间内重复发送，形成明显刷屏或广告轰炸。",
+  "自然重复、引用他人消息、正常补充说明或不同人讨论同一话题不算刷屏；上下文不足时判 false。",
+].join("\n");
+
+const MODERATION_QUESTIONS = {
+  fraudOrImpersonation: {
+    type: "boolean",
+    instructions: FRAUD_INSTRUCTIONS,
+  },
+  gamblingPromotion: {
+    type: "boolean",
+    instructions: GAMBLING_INSTRUCTIONS,
+  },
+  illegalTrade: {
+    type: "boolean",
+    instructions: ILLEGAL_TRADE_INSTRUCTIONS,
+  },
+  religiousRecruitment: {
+    type: "boolean",
+    instructions: RELIGIOUS_RECRUITMENT_INSTRUCTIONS,
+  },
+  repeatedSpam: {
+    type: "boolean",
+    instructions: REPEATED_SPAM_INSTRUCTIONS,
+  },
+} as const;
+
+export type ModerationSignals = {
+  [Dimension in keyof typeof MODERATION_QUESTIONS]: number;
+};
 
 export interface TriageResult {
   reply: boolean;
   violation: boolean;
   violationProbability: number;
+  violationSignals: ModerationSignals;
   model: string;
   promptVersion: string;
 }
+
+export const classifyModerationSignals = (
+  signals: ModerationSignals,
+  threshold: number
+): Pick<TriageResult, "violation" | "violationProbability"> => {
+  const violationProbability = Math.max(...Object.values(signals));
+
+  return {
+    violation: Object.values(signals).some(
+      (probability) => probability >= threshold
+    ),
+    violationProbability,
+  };
+};
 
 export interface TriageImage {
   base64: string;
@@ -105,19 +168,28 @@ export const triageMessage = async (
         type: "boolean",
         instructions: REPLY_INSTRUCTIONS,
       },
-      moderation: {
-        type: "boolean",
-        instructions: MODERATION_INSTRUCTIONS,
-      },
+      ...MODERATION_QUESTIONS,
     },
     abortSignal: AbortSignal.timeout(8000),
   });
 
+  const violationSignals: ModerationSignals = {
+    fraudOrImpersonation: result.answers.fraudOrImpersonation.probability,
+    gamblingPromotion: result.answers.gamblingPromotion.probability,
+    illegalTrade: result.answers.illegalTrade.probability,
+    religiousRecruitment: result.answers.religiousRecruitment.probability,
+    repeatedSpam: result.answers.repeatedSpam.probability,
+  };
+
+  const moderation = classifyModerationSignals(
+    violationSignals,
+    config.aiModerationThreshold
+  );
+
   return {
     reply: result.answers.reply.probability >= config.aiTriageThreshold,
-    violation:
-      result.answers.moderation.probability >= config.aiModerationThreshold,
-    violationProbability: result.answers.moderation.probability,
+    ...moderation,
+    violationSignals,
     model: config.aiTriageModel,
     promptVersion: MODERATION_PROMPT_VERSION,
   };

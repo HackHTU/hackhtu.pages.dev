@@ -111,6 +111,7 @@ export const moderationAudits = sqliteTable(
     source: text("source").notNull(),
     model: text("model"),
     probability: real("probability"),
+    signals: text("signals"),
     promptVersion: text("prompt_version").notNull(),
     label: text("label"),
     reviewedBy: integer("reviewed_by"),

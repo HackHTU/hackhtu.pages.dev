@@ -15,7 +15,7 @@ const config: AiConfig = {
   aiModel: "@cf/google/gemma-4-26b-a4b-it",
   aiTriageModel: "@cf/cloudflare/clef-omni",
   aiTriageThreshold: 0.5,
-  aiModerationThreshold: 0.5,
+  aiModerationThreshold: 0.8,
   aiContextTokenLimit: 8000,
   aiMemoryLimit: 4000,
   aiReasoning: "off",
