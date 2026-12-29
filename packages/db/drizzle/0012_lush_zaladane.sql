@@ -1,0 +1,1 @@
+ALTER TABLE `class_info` DROP COLUMN `term`;

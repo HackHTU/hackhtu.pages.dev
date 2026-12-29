@@ -28,7 +28,6 @@ export type CreateFormApi = UseFormReturn<
 
 export interface ClassRow {
   id: number;
-  term: string;
   name: string;
   credits: number | null;
   hours: number | null;

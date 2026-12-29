@@ -19,7 +19,6 @@ export {
 
 export const classInfo = sqliteTable("class_info", {
   id: integer("id").primaryKey({ autoIncrement: true }),
-  term: text("term").notNull(),
   name: text("name").notNull(),
   credits: integer("credits"),
   hours: integer("hours"),

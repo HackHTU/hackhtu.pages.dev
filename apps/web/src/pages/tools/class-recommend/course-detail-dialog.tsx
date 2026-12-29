@@ -91,7 +91,7 @@ export const CourseDetailDialog = ({
               {selected.name}
             </h2>
             <p className="text-muted-foreground mt-2 text-sm">
-              {selected.term} · {selected.category} · {selected.method}
+              {selected.category} · {selected.method}
               {teacher === "" ? "" : ` · ${teacher}`} ·{" "}
               {selected.credits ?? "—"} 学分
             </p>

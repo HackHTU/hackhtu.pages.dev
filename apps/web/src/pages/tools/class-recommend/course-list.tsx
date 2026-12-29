@@ -142,7 +142,7 @@ export const CourseList = ({
                     )}
                   </div>
                   <p className="text-muted-foreground mt-1 text-sm">
-                    {course.term} · {course.category} · {course.method}
+                    {course.category} · {course.method}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">

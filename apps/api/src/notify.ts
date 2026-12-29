@@ -22,7 +22,6 @@ export type WebNotifyEvent =
   | {
       type: "class";
       name: string;
-      term: string;
       category: string;
       method: string;
       credits: number | null;
@@ -160,7 +159,6 @@ const renderEvent = (event: WebNotifyEvent, origin: string): string => {
       "**📚 新增课程** #新增课程",
       "",
       `**课程**：${escapeMarkdown(event.name)}`,
-      `**学期**：${escapeMarkdown(event.term)}`,
       `**类别**：${escapeMarkdown(event.category)}`,
       `**方式**：${escapeMarkdown(event.method)}`,
       `**老师**：${orDash(event.teacher)}`,

@@ -28,7 +28,6 @@ const optionalTextSchema = z.preprocess(
 );
 
 export const createClassBodySchema = z.object({
-  term: z.string().trim().min(1).max(40),
   name: z.string().trim().min(1).max(80),
   credits: optionalIntegerSchema,
   hours: optionalIntegerSchema,

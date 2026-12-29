@@ -69,7 +69,6 @@ export const useRecommendMutations = ({
 
   const createClass = useMutation({
     mutationFn: async (values: {
-      term: string;
       name: string;
       credits: number | null;
       hours: number | null;
@@ -90,7 +89,6 @@ export const useRecommendMutations = ({
     },
     onSuccess: async (created) => {
       createForm.reset({
-        term: "",
         name: "",
         credits: null,
         hours: null,

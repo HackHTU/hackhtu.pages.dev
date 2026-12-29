@@ -105,20 +105,6 @@ export const CreateClassDialog = ({
               </span>
             ) : null}
           </Label>
-          <Label htmlFor="new-class-term">
-            开课时间
-            <Input
-              id="new-class-term"
-              className="mt-2"
-              placeholder="例如：2026秋"
-              {...form.register("term")}
-            />
-            {form.formState.errors.term ? (
-              <span className="text-destructive mt-1 block text-sm">
-                {form.formState.errors.term.message}
-              </span>
-            ) : null}
-          </Label>
           <Label htmlFor="new-class-category">
             课程分类
             <Input

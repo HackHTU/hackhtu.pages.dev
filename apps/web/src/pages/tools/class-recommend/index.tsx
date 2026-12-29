@@ -72,7 +72,6 @@ export const ClassRecommendPage = () => {
   const createForm = useForm({
     resolver: zodResolver(createClassBodySchema),
     defaultValues: {
-      term: "",
       name: "",
       credits: null,
       hours: null,
@@ -145,7 +144,7 @@ export const ClassRecommendPage = () => {
         .filter((course) => {
           const matchQuery = `${course.name} ${course.teacherName ?? ""} ${
             course.category
-          } ${course.method} ${course.term}`
+          } ${course.method}`
             .toLowerCase()
             .includes(debouncedQuery.toLowerCase());
 

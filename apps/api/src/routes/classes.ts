@@ -78,7 +78,6 @@ export const classesRoutes = new Hono<{ Bindings: Bindings }>()
     const [created] = await db
       .insert(classInfo)
       .values({
-        term: body.term,
         name: body.name,
         credits: body.credits,
         hours: body.hours,
@@ -91,7 +90,6 @@ export const classesRoutes = new Hono<{ Bindings: Bindings }>()
     notifyWebEvent(c.executionCtx, c.env, new URL(c.req.url).origin, {
       type: "class",
       name: created.name,
-      term: created.term,
       category: created.category,
       method: created.method,
       credits: created.credits,
