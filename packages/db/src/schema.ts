@@ -37,6 +37,19 @@ export const siteComments = sqliteTable("site_comments", {
   createdAt: text("created_at").notNull(),
 });
 
+/** 验证码答案和一次性提交凭证仅保存在服务端，过期后清理。 */
+export const captchaChallenges = sqliteTable(
+  "captcha_challenges",
+  {
+    id: text("id").primaryKey(),
+    action: text("action").notNull(),
+    clientIp: text("client_ip").notNull(),
+    answer: text("answer"),
+    expiresAt: integer("expires_at").notNull(),
+  },
+  (table) => [index("idx_captcha_expires").on(table.expiresAt)]
+);
+
 /**
  * 校园树洞墙：一张表同时存帖子和一级评论。
  *

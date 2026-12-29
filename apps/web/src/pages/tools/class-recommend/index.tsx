@@ -11,10 +11,11 @@ import { CourseDetailDialog } from "./course-detail-dialog";
 import { CourseList } from "./course-list";
 import { CreateClassDialog } from "./create-class-dialog";
 import { FiltersHeader } from "./filters-header";
-import { insightFor, insightForSummary } from "./insight";
+import { insightForSummary } from "./insight";
 import { RankingSidebar } from "./ranking-sidebar";
 import { SearchSection } from "./search-section";
 import type { ClassRow, SortKey } from "./types";
+import { useCourseReviews } from "./use-course-reviews";
 import { useRecommendMutations } from "./use-recommend-mutations";
 
 export const ClassRecommendPage = () => {
@@ -47,22 +48,7 @@ export const ClassRecommendPage = () => {
     },
   });
 
-  const reviewsQuery = useQuery({
-    queryKey: ["reviews", selected?.id],
-    enabled: selected !== null,
-    queryFn: async () => {
-      const res = await api.classes[":id"].reviews.$get({
-        param: { id: String(selected?.id) },
-        query: { limit: "200" },
-      });
-
-      if (!res.ok) {
-        throw new Error("评价加载失败");
-      }
-
-      return await res.json();
-    },
-  });
+  const reviewsQuery = useCourseReviews(selected?.id);
 
   const form = useForm({
     resolver: zodResolver(reviewBodySchema),
@@ -192,8 +178,13 @@ export const ClassRecommendPage = () => {
     ...new Set(classes.map((course) => course.method)),
   ];
 
-  const selectedReviews = selected ? (reviewsQuery.data ?? []) : [];
-  const selectedInsight = insightFor(selectedReviews);
+  const selectedReviews =
+    reviewsQuery.data?.pages.flatMap((reviewPage) => reviewPage.items) ?? [];
+
+  const selectedCourse =
+    classes.find((course) => course.id === selected?.id) ?? selected;
+
+  const selectedInsight = insightForSummary(selectedCourse ?? {});
   const topCourses = filteredClasses.slice(0, 3);
   const pageCount = Math.max(1, Math.ceil(filteredClasses.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -267,6 +258,18 @@ export const ClassRecommendPage = () => {
         insight={selectedInsight}
         reviews={selectedReviews}
         reviewsLoading={reviewsQuery.isLoading}
+        hasMoreReviews={reviewsQuery.hasNextPage}
+        loadingMoreReviews={reviewsQuery.isFetchingNextPage}
+        reviewsError={reviewsQuery.isError}
+        onLoadMoreReviews={() => {
+          if (reviewsQuery.data === undefined) {
+            void reviewsQuery.refetch();
+
+            return;
+          }
+
+          void reviewsQuery.fetchNextPage();
+        }}
         showReviewForm={showReviewForm}
         onToggleReviewForm={() => {
           setShowReviewForm((value) => !value);

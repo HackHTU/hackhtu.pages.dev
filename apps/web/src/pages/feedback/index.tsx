@@ -6,13 +6,12 @@ import {
   ChatCircleDotsIcon,
 } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { useForm } from "react-hook-form";
-import Turnstile from "react-turnstile";
-import type { BoundTurnstileObject } from "react-turnstile";
 import { z } from "zod";
 
+import { CaptchaWidget } from "@/components/captcha-widget";
 import { ContentPage } from "@/components/content-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
@@ -24,8 +23,6 @@ import { api } from "@/lib/api";
 const PAGE_SIZE = 8;
 
 const apiErrorSchema = z.object({ error: z.string().optional() });
-
-const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "";
 
 interface FeedbackFormValues {
   nickname: string;
@@ -41,7 +38,6 @@ const FeedbackForm = ({
   isSuccess,
   errorMessage,
   onVerify,
-  onExpire,
   turnstileReady,
   turnstileKey,
 }: {
@@ -50,8 +46,7 @@ const FeedbackForm = ({
   isPending: boolean;
   isSuccess: boolean;
   errorMessage: string | undefined;
-  onVerify: (token: string, bound: BoundTurnstileObject) => void;
-  onExpire: () => void;
+  onVerify: (token: string | null) => void;
   turnstileReady: boolean;
   turnstileKey: number;
 }) => (
@@ -114,25 +109,10 @@ const FeedbackForm = ({
       </div>
       <div>
         <div className="text-sm font-semibold">人机验证</div>
-        {TURNSTILE_SITE_KEY === "" ? (
-          <p className="text-destructive mt-2 text-sm">
-            尚未配置 Turnstile site key
-          </p>
-        ) : (
-          <Turnstile
-            key={turnstileKey}
-            sitekey={TURNSTILE_SITE_KEY}
-            action="comment"
-            theme="auto"
-            className="mt-2 min-h-[65px]"
-            onVerify={onVerify}
-            onExpire={onExpire}
-            onError={onExpire}
-          />
-        )}
-        {TURNSTILE_SITE_KEY !== "" && !turnstileReady ? (
+        <CaptchaWidget key={turnstileKey} action="comment" onToken={onVerify} />
+        {turnstileReady ? null : (
           <p className="text-muted-foreground mt-2 text-sm">请完成上方验证</p>
-        ) : null}
+        )}
       </div>
       {errorMessage === undefined ? null : (
         <p className="text-destructive text-sm">{errorMessage}</p>
@@ -143,7 +123,7 @@ const FeedbackForm = ({
       <Button
         className="w-full"
         type="submit"
-        disabled={isPending || !turnstileReady || TURNSTILE_SITE_KEY === ""}
+        disabled={isPending || !turnstileReady}
       >
         {isPending ? "提交中" : "提交反馈"}
       </Button>
@@ -175,23 +155,12 @@ export const FeedbackPage = () => {
     defaultValues: { nickname: "", body: "", turnstileToken: "", website: "" },
   });
 
-  const turnstileRef = useRef<BoundTurnstileObject | null>(null);
   const [turnstileReady, setTurnstileReady] = useState(false);
   const [turnstileKey, setTurnstileKey] = useState(0);
 
-  const handleTurnstileVerify = (
-    token: string,
-    bound: BoundTurnstileObject
-  ) => {
-    turnstileRef.current = bound;
-    form.setValue("turnstileToken", token, { shouldValidate: true });
-    setTurnstileReady(true);
-  };
-
-  const handleTurnstileExpire = () => {
-    turnstileRef.current = null;
-    form.setValue("turnstileToken", "", { shouldValidate: true });
-    setTurnstileReady(false);
+  const handleTurnstileVerify = (token: string | null) => {
+    form.setValue("turnstileToken", token ?? "", { shouldValidate: true });
+    setTurnstileReady(token !== null);
   };
 
   const submitFeedback = useMutation({
@@ -213,15 +182,13 @@ export const FeedbackPage = () => {
     onSuccess: async () => {
       form.reset({ nickname: "", body: "", turnstileToken: "", website: "" });
       setTurnstileReady(false);
-      turnstileRef.current?.reset();
-      turnstileRef.current = null;
+      setTurnstileKey((value) => value + 1);
       setPage(1);
       await queryClient.invalidateQueries({ queryKey: ["feedback"] });
     },
     onError: () => {
       form.setValue("turnstileToken", "");
       setTurnstileReady(false);
-      turnstileRef.current = null;
       setTurnstileKey((value) => value + 1);
     },
   });
@@ -233,7 +200,7 @@ export const FeedbackPage = () => {
     <ContentPage
       kicker="反馈"
       title="意见反馈"
-      description="不登录、不留联系方式，匿名告诉我们哪里不好用、想加什么。纯文本提交，先通过 Cloudflare 人机验证。"
+      description="不登录、不留联系方式，匿名告诉我们哪里不好用、想加什么。纯文本提交，先完成图片验证。"
     >
       <div className="grid gap-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
         <FeedbackForm
@@ -245,7 +212,6 @@ export const FeedbackPage = () => {
           isSuccess={submitFeedback.isSuccess}
           errorMessage={submitFeedback.error?.message}
           onVerify={handleTurnstileVerify}
-          onExpire={handleTurnstileExpire}
           turnstileReady={turnstileReady}
           turnstileKey={turnstileKey}
         />

@@ -57,7 +57,7 @@ export const useRecommendMutations = ({
       setShowReviewForm(false);
       // 课程列表的评分/评价数是后端聚合出来的，必须一起失效，否则要整页刷新才更新。
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["reviews", classId] }),
+        queryClient.resetQueries({ queryKey: ["reviews", classId] }),
         queryClient.invalidateQueries({ queryKey: ["classes"] }),
       ]);
     },

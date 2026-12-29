@@ -29,7 +29,6 @@
     "react-dom": "catalog:",
     "react-hook-form": "catalog:",
     "react-leaflet": "catalog:",
-    "react-turnstile": "catalog:",
     "supercluster": "catalog:",
     "zod": "catalog:"
   },

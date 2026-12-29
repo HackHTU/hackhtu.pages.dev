@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { botGuard } from "./bot";
 import type { Bindings } from "./env";
 import { setLogLevel } from "./log";
+import { captchaRoutes } from "./routes/captcha";
 import { classesRoutes } from "./routes/classes";
 import { commentsRoutes } from "./routes/comments";
 import { placeRoutes } from "./routes/places";
@@ -20,6 +21,7 @@ const routes = new Hono<{ Bindings: Bindings }>()
     return await next();
   })
   .use("*", botGuard)
+  .route("/captcha", captchaRoutes)
   .route("/classes", classesRoutes)
   .route("/comments", commentsRoutes)
   .route("/places", placeRoutes)

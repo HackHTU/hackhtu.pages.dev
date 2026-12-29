@@ -1,4 +1,5 @@
 import {
+  contentPageQuerySchema,
   createPlaceBodySchema,
   placeIdParamSchema,
   placeReviewBodySchema,
@@ -6,14 +7,25 @@ import {
 } from "@hackhtu/contracts";
 import { createDb, placeReviews, places } from "@hackhtu/db";
 import { zValidator } from "@hono/zod-validator";
-import { and, avg, between, count, desc, eq, like, or } from "drizzle-orm";
+import {
+  and,
+  avg,
+  between,
+  count,
+  desc,
+  eq,
+  inArray,
+  like,
+  lt,
+  or,
+} from "drizzle-orm";
 import { Hono } from "hono";
 
+import { verifyCaptcha as verifyTurnstile } from "../captcha";
 import type { Bindings } from "../env";
 import { notifyWebEvent } from "../notify";
 import { hitWriteLimit } from "../rate-limit";
 import { localTimeString } from "../time";
-import { verifyTurnstile } from "../turnstile";
 
 /** `dishes` 存 JSON 文本；解析失败当作没填，不让脏数据拖垮整页。 */
 const parseDishes = (raw: string | null): string[] => {
@@ -94,7 +106,7 @@ export const placeRoutes = new Hono<{ Bindings: Bindings }>()
 
     const where = filters.length === 0 ? undefined : and(...filters);
 
-    const [rows, summaries] = await Promise.all([
+    const [rows, [totalRows]] = await Promise.all([
       db
         .select()
         .from(places)
@@ -102,24 +114,34 @@ export const placeRoutes = new Hono<{ Bindings: Bindings }>()
         .orderBy(desc(places.id))
         .limit(query.pageSize)
         .offset((query.page - 1) * query.pageSize),
-      db
-        .select({
-          spotId: placeReviews.spotId,
-          reviewCount: count(),
-          averageRating: avg(placeReviews.rating),
-        })
-        .from(placeReviews)
-        .groupBy(placeReviews.spotId),
+      db.select({ total: count() }).from(places).where(where),
     ]);
 
-    const bySpot = new Map(
-      summaries.map((summary) => [summary.spotId, summary])
+    // D1 单条查询最多 100 个绑定参数；地图单页最多 300 个地点，分批聚合。
+    const summaryBatches = await Promise.all(
+      Array.from(
+        { length: Math.ceil(rows.length / 100) },
+        async (_, index) =>
+          await db
+            .select({
+              spotId: placeReviews.spotId,
+              reviewCount: count(),
+              averageRating: avg(placeReviews.rating),
+            })
+            .from(placeReviews)
+            .where(
+              inArray(
+                placeReviews.spotId,
+                rows.slice(index * 100, (index + 1) * 100).map((row) => row.id)
+              )
+            )
+            .groupBy(placeReviews.spotId)
+      )
     );
 
-    const [totalRows] = await db
-      .select({ total: count() })
-      .from(places)
-      .where(where);
+    const bySpot = new Map(
+      summaryBatches.flat().map((summary) => [summary.spotId, summary])
+    );
 
     const total = totalRows?.total ?? 0;
 
@@ -224,8 +246,10 @@ export const placeRoutes = new Hono<{ Bindings: Bindings }>()
   .get(
     "/spots/:id/reviews",
     zValidator("param", placeIdParamSchema),
+    zValidator("query", contentPageQuerySchema),
     async (c) => {
       const { id } = c.req.valid("param");
+      const { cursor, limit } = c.req.valid("query");
       const db = createDb(c.env.DB);
 
       const [spot] = await db
@@ -241,12 +265,24 @@ export const placeRoutes = new Hono<{ Bindings: Bindings }>()
       const rows = await db
         .select()
         .from(placeReviews)
-        .where(eq(placeReviews.spotId, id))
+        .where(
+          and(
+            eq(placeReviews.spotId, id),
+            cursor === undefined ? undefined : lt(placeReviews.id, cursor)
+          )
+        )
         .orderBy(desc(placeReviews.id))
-        .limit(200);
+        .limit(limit + 1);
+
+      const page = rows.slice(0, limit);
+      const nextCursor = rows.length > limit ? page.at(-1)?.id : undefined;
+
+      if (nextCursor !== undefined) {
+        c.header("X-Next-Cursor", String(nextCursor));
+      }
 
       return c.json(
-        rows.map((row) => ({
+        page.map((row) => ({
           ...row,
           dishes: parseDishes(row.dishes),
         })),

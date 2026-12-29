@@ -1,24 +1,19 @@
 import {
   classIdParamSchema,
+  contentPageQuerySchema,
   createClassBodySchema,
   reviewBodySchema,
 } from "@hackhtu/contracts";
 import { classInfo, classReviews, createDb } from "@hackhtu/db";
 import { zValidator } from "@hono/zod-validator";
-import { count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, lt, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { z } from "zod";
 
+import { verifyCaptcha as verifyTurnstile } from "../captcha";
 import type { Bindings } from "../env";
 import { notifyWebEvent } from "../notify";
 import { hitWriteLimit } from "../rate-limit";
 import { localTimeString } from "../time";
-import { verifyTurnstile } from "../turnstile";
-
-/** 单次最多返回多少条评价；默认 100，够前端一次展示。 */
-const reviewsQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(200).catch(100),
-});
 
 export const classesRoutes = new Hono<{ Bindings: Bindings }>()
   .get("/", async (c) => {
@@ -118,10 +113,10 @@ export const classesRoutes = new Hono<{ Bindings: Bindings }>()
   .get(
     "/:id/reviews",
     zValidator("param", classIdParamSchema),
-    zValidator("query", reviewsQuerySchema),
+    zValidator("query", contentPageQuerySchema),
     async (c) => {
       const { id } = c.req.valid("param");
-      const { limit } = c.req.valid("query");
+      const { cursor, limit } = c.req.valid("query");
       const db = createDb(c.env.DB);
 
       const [course] = await db
@@ -137,11 +132,23 @@ export const classesRoutes = new Hono<{ Bindings: Bindings }>()
       const rows = await db
         .select()
         .from(classReviews)
-        .where(eq(classReviews.classId, id))
+        .where(
+          and(
+            eq(classReviews.classId, id),
+            cursor === undefined ? undefined : lt(classReviews.id, cursor)
+          )
+        )
         .orderBy(desc(classReviews.id))
-        .limit(limit);
+        .limit(limit + 1);
 
-      return c.json(rows, 200);
+      const page = rows.slice(0, limit);
+      const nextCursor = rows.length > limit ? page.at(-1)?.id : undefined;
+
+      if (nextCursor !== undefined) {
+        c.header("X-Next-Cursor", String(nextCursor));
+      }
+
+      return c.json(page, 200);
     }
   )
   .post(

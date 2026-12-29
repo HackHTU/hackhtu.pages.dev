@@ -4,11 +4,11 @@ import { zValidator } from "@hono/zod-validator";
 import { count, desc } from "drizzle-orm";
 import { Hono } from "hono";
 
+import { verifyCaptcha as verifyTurnstile } from "../captcha";
 import type { Bindings } from "../env";
 import { notifyWebEvent } from "../notify";
 import { hitWriteLimit } from "../rate-limit";
 import { localTimeString } from "../time";
-import { verifyTurnstile } from "../turnstile";
 
 /** 意见反馈：保留原来的匿名评论区，只有昵称、正文和分页。 */
 export const commentsRoutes = new Hono<{ Bindings: Bindings }>()

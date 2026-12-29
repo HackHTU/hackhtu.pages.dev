@@ -1,6 +1,5 @@
 import type { ExecutionContext } from "hono";
 
-import type { Bindings } from "./env";
 import { logDebug, logError, logWarn } from "./log";
 
 const TELEGRAM_API = "https://api.telegram.org";
@@ -161,7 +160,7 @@ const renderEvent = (event: WebNotifyEvent, origin: string): string => {
       `**课程**：${escapeMarkdown(event.name)}`,
       `**类别**：${escapeMarkdown(event.category)}`,
       `**方式**：${escapeMarkdown(event.method)}`,
-      `**老师**：${orDash(event.teacher)}`,
+      `**老师**：${escapeMarkdown(orDash(event.teacher))}`,
       `**学分 / 学时**：${orDash(event.credits)} / ${orDash(event.hours)}`,
       "",
       `[去课程推荐看看](${origin}${SITE_LINKS.classes})`,
@@ -301,7 +300,7 @@ const sendToChat = async (
  */
 export const notifyWebEvent = (
   executionCtx: ExecutionContext | undefined,
-  env: Bindings,
+  env: { BOT_TOKEN?: string; NOTIFY_CHATS?: string },
   origin: string,
   event: WebNotifyEvent
 ): void => {

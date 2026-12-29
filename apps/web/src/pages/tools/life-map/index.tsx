@@ -1,6 +1,10 @@
 import { placeCategories } from "@hackhtu/contracts";
 import type { PlaceCategory } from "@hackhtu/contracts";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 
 import "leaflet/dist/leaflet.css";
@@ -35,24 +39,30 @@ const SpotDetailSlot = ({
   setReviewError: (value: string | undefined) => void;
   reviewTurnstileKey: number;
 }) => {
-  const reviewsQuery = useQuery({
+  const reviewsQuery = useInfiniteQuery({
     queryKey: ["place-reviews", spot?.id],
     enabled: spot !== null,
-    queryFn: async () => {
+    initialPageParam: "",
+    queryFn: async ({ pageParam }) => {
       if (spot === null) {
-        return [];
+        return { items: [], nextCursor: undefined };
       }
 
       const res = await api.places.spots[":id"].reviews.$get({
         param: { id: String(spot.id) },
+        query: { limit: "50", cursor: pageParam || undefined },
       });
 
       if (!res.ok) {
         throw new Error("评价加载失败");
       }
 
-      return await res.json();
+      return {
+        items: await res.json(),
+        nextCursor: res.headers.get("X-Next-Cursor") ?? undefined,
+      };
     },
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
 
   if (spot === null) {
@@ -62,8 +72,22 @@ const SpotDetailSlot = ({
   return (
     <PlaceDetailDialog
       spot={spot}
-      reviews={reviewsQuery.data ?? []}
+      reviews={
+        reviewsQuery.data?.pages.flatMap((reviewPage) => reviewPage.items) ?? []
+      }
       reviewsLoading={reviewsQuery.isLoading}
+      hasMoreReviews={reviewsQuery.hasNextPage}
+      loadingMoreReviews={reviewsQuery.isFetchingNextPage}
+      reviewsError={reviewsQuery.isError}
+      onLoadMoreReviews={() => {
+        if (reviewsQuery.data === undefined) {
+          void reviewsQuery.refetch();
+
+          return;
+        }
+
+        void reviewsQuery.fetchNextPage();
+      }}
       onClose={() => {
         onClose();
         setReviewError(undefined);

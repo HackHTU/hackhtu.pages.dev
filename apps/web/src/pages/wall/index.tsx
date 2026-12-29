@@ -80,9 +80,13 @@ export const WallPage = () => {
 
       return result;
     },
-    onSuccess: async (_ok, variables) => {
+    onSuccess: async (ok, variables) => {
+      if (!ok) {
+        return;
+      }
+
       await Promise.all([
-        queryClient.invalidateQueries({
+        queryClient.resetQueries({
           queryKey: ["wall-comments", variables.postId],
         }),
         queryClient.invalidateQueries({ queryKey: ["wall-posts"] }),
@@ -140,7 +144,7 @@ export const WallPage = () => {
     <ContentPage
       kicker="社区"
       title="校园树洞墙"
-      description="匿名发帖、贴标签、点赞和评论。不需要登录，先过 Cloudflare 人机验证，再由系统展示。请不要填写真实姓名、学号或其他敏感信息。"
+      description="匿名发帖、贴标签、点赞和评论。不需要登录，先完成图片验证，再由系统展示。请不要填写真实姓名、学号或其他敏感信息。"
     >
       <div className="mx-auto max-w-4xl space-y-4">
         <div className="flex items-end justify-between gap-4">

@@ -1,4 +1,5 @@
 import {
+  contentPageQuerySchema,
   wallCommentBodySchema,
   wallIdParamSchema,
   wallPostBodySchema,
@@ -6,14 +7,14 @@ import {
 } from "@hackhtu/contracts";
 import { createDb, wallPosts } from "@hackhtu/db";
 import { zValidator } from "@hono/zod-validator";
-import { and, count, desc, eq, isNull, like, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNull, like, lt, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 
+import { verifyCaptcha as verifyTurnstile } from "../captcha";
 import type { Bindings } from "../env";
 import { notifyWebEvent } from "../notify";
 import { hitWriteLimit } from "../rate-limit";
 import { localTimeString } from "../time";
-import { verifyTurnstile } from "../turnstile";
 
 /** 帖子正文过长时，通知里只带前 200 字。 */
 const EXCERPT_LENGTH = 200;
@@ -135,8 +136,10 @@ export const wallRoutes = new Hono<{ Bindings: Bindings }>()
   .get(
     "/posts/:id/comments",
     zValidator("param", wallIdParamSchema),
+    zValidator("query", contentPageQuerySchema),
     async (c) => {
       const { id } = c.req.valid("param");
+      const { cursor, limit } = c.req.valid("query");
       const db = createDb(c.env.DB);
 
       const [post] = await db
@@ -152,11 +155,23 @@ export const wallRoutes = new Hono<{ Bindings: Bindings }>()
       const rows = await db
         .select()
         .from(wallPosts)
-        .where(eq(wallPosts.parentId, id))
-        .orderBy(wallPosts.id)
-        .limit(200);
+        .where(
+          and(
+            eq(wallPosts.parentId, id),
+            cursor === undefined ? undefined : lt(wallPosts.id, cursor)
+          )
+        )
+        .orderBy(desc(wallPosts.id))
+        .limit(limit + 1);
 
-      return c.json(rows, 200);
+      const page = rows.slice(0, limit);
+      const nextCursor = rows.length > limit ? page.at(-1)?.id : undefined;
+
+      if (nextCursor !== undefined) {
+        c.header("X-Next-Cursor", String(nextCursor));
+      }
+
+      return c.json(page, 200);
     }
   )
   .post(

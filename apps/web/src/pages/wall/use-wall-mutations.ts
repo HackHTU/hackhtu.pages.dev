@@ -1,7 +1,10 @@
 import type { WallTag } from "@hackhtu/contracts";
 import { useState } from "react";
+import { z } from "zod";
 
 import { api } from "@/lib/api";
+
+const errorSchema = z.object({ error: z.string().trim().min(1) });
 
 interface PostInput {
   nickname: string;
@@ -20,13 +23,25 @@ interface CommentInput {
 const postWall = async (
   values: PostInput
 ): Promise<{ ok: true } | { ok: false; error: string }> => {
-  const res = await api.wall.posts.$post({ json: values });
+  try {
+    const res = await api.wall.posts.$post({ json: values });
 
-  if (!res.ok) {
-    // SAFETY: 失败时 API 返回 { error?: string } 形式的 JSON。
-    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      const data: unknown = await res.json().catch(() => null);
 
-    return { ok: false, error: data.error ?? "发布失败" };
+      const parsed = errorSchema.safeParse(data);
+
+      const error = parsed.success
+        ? parsed.data.error
+        : "发布失败，请重新验证后重试";
+
+      return { ok: false, error };
+    }
+  } catch {
+    return {
+      ok: false,
+      error: "网络连接异常，发布结果未确认。请检查列表后重新验证再试",
+    };
   }
 
   return { ok: true };
@@ -36,16 +51,28 @@ const postWallComment = async (
   postId: number,
   values: CommentInput
 ): Promise<{ ok: true } | { ok: false; error: string }> => {
-  const res = await api.wall.posts[":id"].comments.$post({
-    param: { id: String(postId) },
-    json: values,
-  });
+  try {
+    const res = await api.wall.posts[":id"].comments.$post({
+      param: { id: String(postId) },
+      json: values,
+    });
 
-  if (!res.ok) {
-    // SAFETY: 失败时 API 返回 { error?: string } 形式的 JSON。
-    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      const data: unknown = await res.json().catch(() => null);
 
-    return { ok: false, error: data.error ?? "评论失败" };
+      const parsed = errorSchema.safeParse(data);
+
+      const error = parsed.success
+        ? parsed.data.error
+        : "评论失败，请重新验证后重试";
+
+      return { ok: false, error };
+    }
+  } catch {
+    return {
+      ok: false,
+      error: "网络连接异常，评论结果未确认。请检查评论后重新验证再试",
+    };
   }
 
   return { ok: true };

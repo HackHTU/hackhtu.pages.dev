@@ -1,5 +1,5 @@
 import { ChatCircleIcon, HeartIcon } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -147,31 +147,38 @@ export const PostDetailDialog = ({
   isCommenting: boolean;
   commentError: string | undefined;
 }) => {
-  const commentsQuery = useQuery({
+  const commentsQuery = useInfiniteQuery({
     queryKey: ["wall-comments", post?.id],
     enabled: post !== null,
-    queryFn: async () => {
+    initialPageParam: "",
+    queryFn: async ({ pageParam }) => {
       if (post === null) {
-        return [];
+        return { items: [], nextCursor: undefined };
       }
 
       const res = await api.wall.posts[":id"].comments.$get({
         param: { id: String(post.id) },
+        query: { limit: "50", cursor: pageParam || undefined },
       });
 
       if (!res.ok) {
         throw new Error("评论加载失败");
       }
 
-      return await res.json();
+      return {
+        items: await res.json(),
+        nextCursor: res.headers.get("X-Next-Cursor") ?? undefined,
+      };
     },
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
 
   if (post === null) {
     return null;
   }
 
-  const comments = commentsQuery.data ?? [];
+  const comments =
+    commentsQuery.data?.pages.flatMap((commentPage) => commentPage.items) ?? [];
 
   return (
     <Dialog
@@ -221,14 +228,16 @@ export const PostDetailDialog = ({
           </button>
           <span className="text-muted-foreground inline-flex items-center gap-1.5 text-sm">
             <ChatCircleIcon size={16} aria-hidden="true" />
-            {comments.length}
+            {post.commentCount}
           </span>
         </div>
 
         <Separator />
 
         <section aria-label="评论">
-          <h3 className="text-sm font-semibold">评论（{comments.length}）</h3>
+          <h3 className="text-sm font-semibold">
+            评论（已加载 {comments.length} 条）
+          </h3>
           {commentsQuery.isLoading ? (
             <div className="mt-3 space-y-3" aria-label="评论加载中">
               {Array.from({ length: 2 }, (_, index) => (
@@ -242,7 +251,7 @@ export const PostDetailDialog = ({
           ) : null}
           {commentsQuery.isError ? (
             <p className="text-destructive mt-3 text-sm">
-              评论加载失败，请关闭后重试。
+              评论加载失败，请重试。
             </p>
           ) : null}
           {!commentsQuery.isLoading &&
@@ -257,6 +266,25 @@ export const PostDetailDialog = ({
               <CommentItem key={comment.id} comment={comment} />
             ))}
           </ul>
+          {commentsQuery.hasNextPage || commentsQuery.isError ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-3 w-full"
+              disabled={commentsQuery.isFetching}
+              onClick={() => {
+                if (commentsQuery.data === undefined) {
+                  void commentsQuery.refetch();
+
+                  return;
+                }
+
+                void commentsQuery.fetchNextPage();
+              }}
+            >
+              {commentsQuery.isFetching ? "加载中…" : "加载更多评论"}
+            </Button>
+          ) : null}
           <CommentForm
             postId={post.id}
             onSubmit={onComment}

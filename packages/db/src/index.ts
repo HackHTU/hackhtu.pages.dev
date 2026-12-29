@@ -1,4 +1,5 @@
 export {
+  captchaChallenges,
   classInfo,
   classReviews,
   placeReviews,

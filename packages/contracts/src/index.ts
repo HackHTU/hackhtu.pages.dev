@@ -1,5 +1,28 @@
 import { z } from "zod";
 
+export const captchaActionSchema = z.enum([
+  "class-create",
+  "class-review",
+  "comment",
+  "wall-post",
+  "wall-comment",
+  "place-spot",
+  "place-review",
+]);
+
+export type CaptchaAction = z.infer<typeof captchaActionSchema>;
+
+export const captchaQuerySchema = z.object({ action: captchaActionSchema });
+
+export const captchaAnswerSchema = z.object({
+  id: z.uuid(),
+  action: captchaActionSchema,
+  answer: z
+    .string()
+    .trim()
+    .regex(/^\d{5}$/u, "请输入图片中的 5 位数字"),
+});
+
 export const attitudeSchema = z.union([
   z.literal(-2),
   z.literal(-1),
@@ -313,3 +336,14 @@ export type CreatePlaceBody = z.infer<typeof createPlaceBodySchema>;
 export type PlaceReviewBody = z.infer<typeof placeReviewBodySchema>;
 
 export type PlacesQuery = z.infer<typeof placesQuerySchema>;
+
+/** 最新优先的评论 / 评价分页；游标为上一页最后一条记录的 ID。 */
+export const contentPageQuerySchema = z.object({
+  cursor: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(Number.MAX_SAFE_INTEGER)
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});

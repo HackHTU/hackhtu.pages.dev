@@ -1,10 +1,13 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { z } from "zod";
 
 import { api } from "@/lib/api";
 
 import { toReviewPayload, toSpotPayload } from "./payloads";
 import type { ReviewFormValues, SpotFormValues } from "./payloads";
+
+const errorSchema = z.object({ error: z.string().trim().min(1) });
 
 /** 校园生活地图的提交逻辑：新增地点 + 发表评价，含各自的错误与 Turnstile 重试状态。 */
 export const useLifeMapMutations = ({
@@ -26,19 +29,30 @@ export const useLifeMapMutations = ({
       return false;
     }
 
-    const res = await api.places.spots.$post({ json: payload });
+    setCreateError(undefined);
 
-    if (!res.ok) {
-      // SAFETY: 提交失败时 API 返回 { error?: string } 形式的 JSON。
-      const data = (await res.json()) as { error?: string };
+    try {
+      const res = await api.places.spots.$post({ json: payload });
 
-      setCreateError(data.error ?? "提交失败");
+      if (!res.ok) {
+        const data: unknown = await res.json().catch(() => null);
+
+        const parsed = errorSchema.safeParse(data);
+        setCreateError(
+          parsed.success ? parsed.data.error : "提交失败，请重新验证后重试"
+        );
+        setCreateTurnstileKey((value) => value + 1);
+
+        return false;
+      }
+    } catch {
+      setCreateError("网络连接异常，提交结果未确认。请检查列表后重新验证再试");
       setCreateTurnstileKey((value) => value + 1);
 
       return false;
     }
 
-    setCreateError(undefined);
+    setCreateTurnstileKey((value) => value + 1);
     await queryClient.invalidateQueries({ queryKey: ["place-spots"] });
 
     return true;
@@ -53,16 +67,27 @@ export const useLifeMapMutations = ({
       return false;
     }
 
-    const res = await api.places.spots[":id"].reviews.$post({
-      param: { id: String(spotId) },
-      json: payload,
-    });
+    setReviewError(undefined);
 
-    if (!res.ok) {
-      // SAFETY: 提交失败时 API 返回 { error?: string } 形式的 JSON。
-      const data = (await res.json()) as { error?: string };
+    try {
+      const res = await api.places.spots[":id"].reviews.$post({
+        param: { id: String(spotId) },
+        json: payload,
+      });
 
-      setReviewError(data.error ?? "提交失败");
+      if (!res.ok) {
+        const data: unknown = await res.json().catch(() => null);
+
+        const parsed = errorSchema.safeParse(data);
+        setReviewError(
+          parsed.success ? parsed.data.error : "提交失败，请重新验证后重试"
+        );
+        setReviewTurnstileKey((value) => value + 1);
+
+        return false;
+      }
+    } catch {
+      setReviewError("网络连接异常，提交结果未确认。请检查评价后重新验证再试");
       setReviewTurnstileKey((value) => value + 1);
 
       return false;
@@ -70,7 +95,7 @@ export const useLifeMapMutations = ({
 
     setReviewTurnstileKey((value) => value + 1);
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["place-reviews", spotId] }),
+      queryClient.resetQueries({ queryKey: ["place-reviews", spotId] }),
       queryClient.invalidateQueries({ queryKey: ["place-spots"] }),
     ]);
 

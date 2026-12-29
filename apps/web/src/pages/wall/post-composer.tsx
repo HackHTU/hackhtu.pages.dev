@@ -90,7 +90,7 @@ export const PostComposer = ({
           <DialogHeader>
             <DialogTitle>写一条树洞</DialogTitle>
             <DialogDescription>
-              匿名发布，纯文本；先通过 Cloudflare 人机验证。
+              匿名发布，纯文本；先完成图片验证。
             </DialogDescription>
           </DialogHeader>
 

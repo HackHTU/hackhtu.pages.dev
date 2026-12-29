@@ -34,6 +34,10 @@ export const CourseDetailDialog = ({
   insight,
   reviews,
   reviewsLoading,
+  hasMoreReviews,
+  loadingMoreReviews,
+  reviewsError,
+  onLoadMoreReviews,
   showReviewForm,
   onToggleReviewForm,
   form,
@@ -50,6 +54,10 @@ export const CourseDetailDialog = ({
   insight: CourseInsight;
   reviews: ReviewRow[];
   reviewsLoading: boolean;
+  hasMoreReviews: boolean;
+  loadingMoreReviews: boolean;
+  reviewsError: boolean;
+  onLoadMoreReviews: () => void;
   showReviewForm: boolean;
   onToggleReviewForm: () => void;
   form: ReviewFormApi;
@@ -116,6 +124,9 @@ export const CourseDetailDialog = ({
             </p>
             <div className="mt-7 w-full">
               <RatingBars reviews={reviews} />
+              <p className="text-muted-foreground mt-2 text-xs">
+                已加载 {reviews.length} 条评价的分布
+              </p>
             </div>
             <p className="text-muted-foreground mt-6 text-xs leading-5">
               推荐指数基于当前课程的真实评价和样本量计算。
@@ -230,7 +241,7 @@ export const CourseDetailDialog = ({
                   </div>
                 </div>
               ) : null}
-              {!reviewsLoading && reviews.length === 0 ? (
+              {!reviewsLoading && !reviewsError && reviews.length === 0 ? (
                 <div className="border-border rounded-2xl border border-dashed p-8 text-center">
                   <HeartIcon
                     className="text-muted-foreground mx-auto"
@@ -263,6 +274,22 @@ export const CourseDetailDialog = ({
                   </p>
                 </article>
               ))}
+              {reviewsError ? (
+                <p className="text-destructive text-sm" role="alert">
+                  评价加载失败，请重试。
+                </p>
+              ) : null}
+              {hasMoreReviews || reviewsError ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={loadingMoreReviews}
+                  onClick={onLoadMoreReviews}
+                >
+                  {loadingMoreReviews ? "加载中…" : "加载更多评价"}
+                </Button>
+              ) : null}
             </div>
           </Card>
         </div>

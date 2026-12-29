@@ -326,6 +326,10 @@ export const PlaceDetailDialog = ({
   spot,
   reviews,
   reviewsLoading,
+  hasMoreReviews,
+  loadingMoreReviews,
+  reviewsError,
+  onLoadMoreReviews,
   onClose,
   onSubmitReview,
   isPending,
@@ -335,6 +339,10 @@ export const PlaceDetailDialog = ({
   spot: Place;
   reviews: PlaceReview[];
   reviewsLoading: boolean;
+  hasMoreReviews: boolean;
+  loadingMoreReviews: boolean;
+  reviewsError: boolean;
+  onLoadMoreReviews: () => void;
   onClose: () => void;
   onSubmitReview: (spotId: number, values: ReviewFormValues) => void;
   isPending: boolean;
@@ -429,7 +437,7 @@ export const PlaceDetailDialog = ({
         <section className="mt-6" aria-label="评价列表">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">
-              全部评价（{reviews.length}）
+              已加载评价（{reviews.length}）
             </h3>
             {showReviewForm ? null : (
               <button
@@ -443,7 +451,25 @@ export const PlaceDetailDialog = ({
               </button>
             )}
           </div>
-          <ReviewsBlock loading={reviewsLoading} reviews={reviews} />
+          {reviews.length > 0 || !reviewsError ? (
+            <ReviewsBlock loading={reviewsLoading} reviews={reviews} />
+          ) : null}
+          {reviewsError ? (
+            <p className="text-destructive mt-3 text-sm" role="alert">
+              评价加载失败，请重试。
+            </p>
+          ) : null}
+          {hasMoreReviews || reviewsError ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-4 w-full"
+              disabled={loadingMoreReviews}
+              onClick={onLoadMoreReviews}
+            >
+              {loadingMoreReviews ? "加载中…" : "加载更多评价"}
+            </Button>
+          ) : null}
           {showReviewForm ? (
             <ReviewForm
               spotId={spot.id}
