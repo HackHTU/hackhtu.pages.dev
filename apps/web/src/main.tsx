@@ -65,6 +65,13 @@ const HandwritingPage = lazy(
     }))
 );
 
+const FitnessTestPage = lazy(
+  async () =>
+    await import("@/pages/tools/fitness-test").then((module) => ({
+      default: module.FitnessTestPage,
+    }))
+);
+
 const JoinUsPage = lazy(
   async () =>
     await import("@/pages/site/joinus").then((module) => ({
@@ -213,6 +220,16 @@ const handwritingRoute = createRoute({
   ),
 });
 
+const fitnessTestRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/tools/fitness-test",
+  component: () => (
+    <LazyPage>
+      <FitnessTestPage />
+    </LazyPage>
+  ),
+});
+
 /** 旧地址兼容：/tools/food-map 永久跳转到 /tools/life-map。 */
 const foodMapRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -320,6 +337,7 @@ const router = createRouter({
     campusLoginRoute,
     lifeMapRoute,
     handwritingRoute,
+    fitnessTestRoute,
     foodMapRoute,
     joinUsRoute,
     privacyRoute,

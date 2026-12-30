@@ -8,6 +8,7 @@ import { CampusLoginSvg } from "./illustrations/campus-login-svg";
 import { ClassRecommendSvg } from "./illustrations/class-recommend-svg";
 import { CommentsSvg } from "./illustrations/comments-svg";
 import { FeedbackSvg } from "./illustrations/feedback-svg";
+import { FitnessTestSvg } from "./illustrations/fitness-test-svg";
 import { FoodMapSvg } from "./illustrations/food-map-svg";
 import { HandwritingSvg } from "./illustrations/handwriting-svg";
 import { LeaveSlipSvg } from "./illustrations/leave-slip-svg";
@@ -53,6 +54,13 @@ const tools: {
     title: "手写文稿生成",
     description: "文字仅在浏览器处理，不会上传。",
     Illustration: HandwritingSvg,
+  },
+  {
+    href: "/tools/fitness-test",
+    title: "体测计算器",
+    description:
+      "按国家学生体质健康标准算单项得分、学年总分和等级，附带 66.7 分评优线与毕业成绩估算。",
+    Illustration: FitnessTestSvg,
   },
   {
     href: "/tools/location-simulation-tutorial",
