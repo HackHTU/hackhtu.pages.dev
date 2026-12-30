@@ -38,6 +38,24 @@ const RulesSection = () => (
   </section>
 );
 
+/** 校规提示：摘自《河南师范大学学生体质健康测试管理办法（修订）》。 */
+const NoticeBanner = () => (
+  <aside className="border-primary/30 bg-primary/10 rounded-2xl border p-5">
+    <p className="text-primary text-sm font-semibold">学校规定</p>
+    <p className="mt-2 text-sm leading-7">
+      学生测试成绩评定达到{" "}
+      <span className="text-primary font-semibold">66.7 分</span>
+      及以上者，方可参加评优、评先和评定奖学金；学生毕业时的成绩和等级，按毕业当年学年总分的
+      50% 与其他学年总分平均得分的 50% 之和进行评定。学生毕业时，测试成绩达不到{" "}
+      <span className="text-primary font-semibold">50 分</span>
+      者按结业处理。
+    </p>
+    <p className="text-muted-foreground mt-2 text-xs">
+      ——《河南师范大学学生体质健康测试管理办法（修订）》
+    </p>
+  </aside>
+);
+
 export const FitnessTestPage = () => {
   const [gender, setGender] = useState<Gender>("male");
   const [grade, setGrade] = useState<Grade>("大一");
@@ -72,6 +90,7 @@ export const FitnessTestPage = () => {
         </header>
 
         <div className="mt-10 space-y-5">
+          <NoticeBanner />
           <InputPanel
             gender={gender}
             onGenderChange={setGender}
