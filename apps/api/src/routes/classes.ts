@@ -78,6 +78,7 @@ export const classesRoutes = new Hono<{ Bindings: Bindings }>()
         hours: body.hours,
         category: body.category,
         method: body.method,
+        college: body.college,
         teacherName: body.teacherName,
       })
       .returning();

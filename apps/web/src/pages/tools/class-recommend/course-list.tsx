@@ -2,7 +2,9 @@ import {
   ArrowUpRightIcon,
   CaretLeftIcon,
   CaretRightIcon,
+  CheckIcon,
   MagnifyingGlassIcon,
+  PlusIcon,
 } from "@phosphor-icons/react";
 import type { Dispatch, SetStateAction } from "react";
 
@@ -11,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 import { insightForSummary } from "./insight";
 import { InsightPill } from "./insight-pill";
-import { averageLabel, teacherText } from "./types";
+import { averageLabel, collegeText, teacherText } from "./types";
 import type { ClassRow } from "./types";
 
 /** 加载中的课程卡片骨架：按真实卡片的排版摆占位条，加载完成不会跳动。 */
@@ -64,6 +66,8 @@ export const CourseList = ({
   pageCount,
   currentPage,
   pageNumbers,
+  cartIds,
+  onToggleCart,
 }: {
   classesQuery: { isLoading: boolean; error: Error | null };
   selected: ClassRow | null;
@@ -77,6 +81,8 @@ export const CourseList = ({
   pageCount: number;
   currentPage: number;
   pageNumbers: number[];
+  cartIds: Set<number>;
+  onToggleCart: (course: ClassRow) => void;
 }) => (
   <div className="mt-5 space-y-3">
     {classesQuery.isLoading ? (
@@ -111,21 +117,26 @@ export const CourseList = ({
       const insight = insightForSummary(course);
       const teacher = teacherText(course);
       const active = selected?.id === course.id;
+      const inCart = cartIds.has(course.id);
 
       return (
-        <button
-          aria-label={`查看 ${course.name}${teacher === "" ? "" : `（${teacher}）`} 详情`}
+        <div
           className={cn(
-            "group bg-card hover:border-foreground/40 focus-visible:ring-ring w-full rounded-2xl border p-5 text-left transition duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg focus-visible:ring-2 focus-visible:outline-none",
+            "group bg-card hover:border-foreground/40 relative w-full rounded-2xl border p-5 text-left transition duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg",
             active ? "border-foreground shadow-md" : "border-border"
           )}
           key={course.id}
-          type="button"
-          onClick={() => {
-            setSelected(course);
-            setShowReviewForm(false);
-          }}
         >
+          {/* 整卡透明覆盖层：点卡片任意位置打开详情，不挡住上面的清单按钮。 */}
+          <button
+            className="focus-visible:ring-ring absolute inset-0 rounded-2xl focus-visible:ring-2 focus-visible:outline-none"
+            aria-label={`查看 ${course.name}${teacher === "" ? "" : `（${teacher}）`} 详情`}
+            type="button"
+            onClick={() => {
+              setSelected(course);
+              setShowReviewForm(false);
+            }}
+          />
           <div className="flex gap-4">
             <div className="text-muted-foreground hidden w-7 shrink-0 pt-2 text-center text-sm font-semibold sm:block">
               {String(index + 1).padStart(2, "0")}
@@ -142,7 +153,11 @@ export const CourseList = ({
                     )}
                   </div>
                   <p className="text-muted-foreground mt-1 text-sm">
-                    {course.category} · {course.method}
+                    {course.category}
+                    {collegeText(course) === ""
+                      ? ""
+                      : ` · ${collegeText(course)}`}{" "}
+                    · {course.method}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -165,6 +180,27 @@ export const CourseList = ({
                 <span className="bg-muted text-muted-foreground rounded-full px-2.5 py-1 text-xs">
                   {insight.reviewCount} 条评价
                 </span>
+                <button
+                  className={cn(
+                    "focus-visible:ring-ring relative z-10 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                    inCart
+                      ? "bg-foreground text-background hover:bg-foreground/85"
+                      : "bg-primary text-primary-foreground hover:bg-primary/85"
+                  )}
+                  aria-label={
+                    inCart
+                      ? `从选课清单移除 ${course.name}`
+                      : `把 ${course.name} 加入选课清单`
+                  }
+                  aria-pressed={inCart}
+                  type="button"
+                  onClick={() => {
+                    onToggleCart(course);
+                  }}
+                >
+                  {inCart ? <CheckIcon size={13} /> : <PlusIcon size={13} />}
+                  {inCart ? "已加入清单" : "加入清单"}
+                </button>
               </div>
               <div className="mt-5 grid grid-cols-3 gap-3 text-sm">
                 <div>
@@ -192,7 +228,7 @@ export const CourseList = ({
               </div>
             </div>
           </div>
-        </button>
+        </div>
       );
     })}
     {filteredClasses.length > 0 ? (

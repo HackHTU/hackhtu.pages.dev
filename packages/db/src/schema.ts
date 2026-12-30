@@ -26,6 +26,8 @@ export const classInfo = sqliteTable("class_info", {
   method: text("method").notNull(),
   courseNo: text("course_no"),
   teacherName: text("teacher_name"),
+  /** 开课学院；专业课按学院开设，博约与体育课通常不区分，可空。 */
+  college: text("college"),
   likes: integer("likes").default(0),
   dislikes: integer("dislikes").default(0),
 });

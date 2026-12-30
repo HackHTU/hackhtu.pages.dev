@@ -1,0 +1,1 @@
+ALTER TABLE `class_info` ADD `college` text;

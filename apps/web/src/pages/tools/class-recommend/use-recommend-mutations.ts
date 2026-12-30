@@ -5,7 +5,12 @@ import type { Dispatch, SetStateAction } from "react";
 
 import { api } from "@/lib/api";
 
-import type { ClassRow, CreateFormApi, ReviewFormApi } from "./types";
+import type {
+  ClassRow,
+  CreateFormApi,
+  CreateFormValues,
+  ReviewFormApi,
+} from "./types";
 
 export const useRecommendMutations = ({
   queryClient,
@@ -68,15 +73,7 @@ export const useRecommendMutations = ({
   });
 
   const createClass = useMutation({
-    mutationFn: async (values: {
-      name: string;
-      credits: number | null;
-      hours: number | null;
-      category: string;
-      method: string;
-      teacherName: string | null;
-      turnstileToken: string;
-    }) => {
+    mutationFn: async (values: CreateFormValues) => {
       const res = await api.classes.$post({ json: values });
 
       if (!res.ok) {
@@ -92,8 +89,8 @@ export const useRecommendMutations = ({
         name: "",
         credits: null,
         hours: null,
-        category: "",
-        method: "",
+        category: "博约经典",
+        method: "线下",
         teacherName: "",
         turnstileToken: "",
       });

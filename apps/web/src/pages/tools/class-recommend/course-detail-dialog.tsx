@@ -1,6 +1,7 @@
 import {
   HeartIcon,
   PencilLineIcon,
+  PlusIcon,
   StarIcon,
   XIcon,
 } from "@phosphor-icons/react";
@@ -17,6 +18,7 @@ import { TurnstileWidget } from "./turnstile-widget";
 import {
   ATTITUDE_VALUES,
   attitudeLabel,
+  collegeText,
   isAttitude,
   teacherText,
 } from "./types";
@@ -27,6 +29,43 @@ import type {
   ReviewFormValues,
   ReviewRow,
 } from "./types";
+
+/** 详情弹窗顶部的课程属性行：分类 · 学院 · 方式 · 老师 · 学分。 */
+const CourseMetaText = ({ course }: { course: ClassRow }) => {
+  const teacher = teacherText(course);
+  const college = collegeText(course);
+
+  const parts = [
+    course.category,
+    college === "" ? null : college,
+    course.method,
+    teacher === "" ? null : teacher,
+    `${course.credits ?? "—"} 学分`,
+  ].filter((part) => part !== null);
+
+  return (
+    <p className="text-muted-foreground mt-2 text-sm">{parts.join(" · ")}</p>
+  );
+};
+
+/** 详情弹窗顶部的清单开关；拆出来避免主组件分支过多。 */
+const CartToggle = ({
+  inCart,
+  onToggleCart,
+}: {
+  inCart: boolean;
+  onToggleCart: () => void;
+}) => (
+  <Button
+    className="mt-3"
+    variant={inCart ? "secondary" : "outline"}
+    aria-pressed={inCart}
+    onClick={onToggleCart}
+  >
+    <PlusIcon />
+    {inCart ? "已在选课清单，点击移除" : "加入选课清单"}
+  </Button>
+);
 
 export const CourseDetailDialog = ({
   selected,
@@ -48,6 +87,8 @@ export const CourseDetailDialog = ({
   onToken,
   turnstileKey,
   attitude,
+  inCart,
+  onToggleCart,
 }: {
   selected: ClassRow | null;
   onClose: () => void;
@@ -68,12 +109,12 @@ export const CourseDetailDialog = ({
   onToken: (token: string | null) => void;
   turnstileKey: number;
   attitude: unknown;
+  inCart: boolean;
+  onToggleCart: () => void;
 }) => {
   if (selected === null) {
     return null;
   }
-
-  const teacher = teacherText(selected);
 
   return (
     <div
@@ -98,11 +139,8 @@ export const CourseDetailDialog = ({
             <h2 id="detail-heading" className="mt-2 text-3xl font-semibold">
               {selected.name}
             </h2>
-            <p className="text-muted-foreground mt-2 text-sm">
-              {selected.category} · {selected.method}
-              {teacher === "" ? "" : ` · ${teacher}`} ·{" "}
-              {selected.credits ?? "—"} 学分
-            </p>
+            <CourseMetaText course={selected} />
+            <CartToggle inCart={inCart} onToggleCart={onToggleCart} />
           </div>
           <button
             type="button"

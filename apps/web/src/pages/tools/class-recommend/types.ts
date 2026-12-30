@@ -33,6 +33,8 @@ export interface ClassRow {
   hours: number | null;
   category: string;
   method: string;
+  /** 开课学院；专业课按学院开设，博约与体育课可空。 */
+  college?: string | null;
   /** 同名课程可能由不同老师开设，用于区分；可空。 */
   teacherName?: string | null;
   reviewCount?: number;
@@ -72,6 +74,14 @@ export const teacherText = (course: ClassRow): string =>
   course.teacherName.trim() === ""
     ? ""
     : course.teacherName;
+
+/** 学院名展示文本；null、undefined 和空白统一视为未填写，返回空串。 */
+export const collegeText = (course: ClassRow): string =>
+  course.college === null ||
+  course.college === undefined ||
+  course.college.trim() === ""
+    ? ""
+    : course.college;
 
 export const isAttitude = (value: number): value is Attitude =>
   ATTITUDE_VALUES.some((item) => item === value);

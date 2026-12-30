@@ -43,21 +43,55 @@ const optionalIntegerSchema = z.preprocess(
   z.coerce.number().int().min(0).max(1000).nullable()
 );
 
-/** 老师名等可留空的短文本；空串统一收敛成 null。 */
+/** 学院、老师名等可留空的短文本；空串统一收敛成 null。 */
 const optionalTextSchema = z.preprocess(
   (value) =>
     value === "" || value === null || value === undefined ? null : value,
   z.string().trim().max(40).nullable()
 );
 
+/** 博约通识课与体育课的固定分类；模块用全角括号拼接，与数据库存量写法一致。 */
+export const classCategories = [
+  "博约经典",
+  "博约核心",
+  "博约核心（社会人文）",
+  "博约核心（科学思维）",
+  "博约核心（公共艺术）",
+  "博约核心（教师教育）",
+  "博约核心（健康人生）",
+  "博约核心（创新创业）",
+  "博约核心（国际视野）",
+  "博约核心（西部印象）",
+  "博约百花",
+  "博约百花（自然科学）",
+  "博约百花（社会科学）",
+  "博约百花（人文科学）",
+  "体育",
+  "专业必修",
+  "专业选修",
+] as const;
+
+export type ClassCategory = (typeof classCategories)[number];
+
+export const classCategorySchema = z.enum(classCategories);
+
 export const createClassBodySchema = z.object({
   name: z.string().trim().min(1).max(80),
   credits: optionalIntegerSchema,
   hours: optionalIntegerSchema,
-  category: z.string().trim().min(1).max(40),
+  category: classCategorySchema,
   method: z.string().trim().min(1).max(40),
-  // 同名课程可能由 1-2 位老师开设，老师名用于区分同名课。
-  teacherName: optionalTextSchema,
+  // 开课学院：专业课按学院开设，博约与体育课可留空。
+  college: optionalTextSchema,
+  // 同名课程可能由 1-2 位老师开设，老师名用于区分同名课；输入端保持 string 以便表单读取。
+  teacherName: z
+    .string()
+    .trim()
+    .max(40)
+    .nullish()
+    .transform((value) =>
+      value === null || value === undefined || value === "" ? null : value
+    ),
   turnstileToken: z.string().trim().min(1).max(2048),
 });
 
