@@ -2,6 +2,7 @@ import { ChatCircleIcon, HeartIcon } from "@phosphor-icons/react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { NicknameField } from "@/components/nickname-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,11 +11,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
+import { loadNickname, saveNickname } from "@/lib/nickname";
 import { cn } from "@/lib/utils";
 
 import { TurnstileBox } from "./turnstile-box";
@@ -49,7 +50,7 @@ const CommentForm = ({
   isPending: boolean;
   errorMessage: string | undefined;
 }) => {
-  const [nickname, setNickname] = useState("");
+  const [nickname, setNickname] = useState(() => loadNickname());
   const [body, setBody] = useState("");
   const [token, setToken] = useState("");
   const [turnstileKey, setTurnstileKey] = useState(0);
@@ -69,7 +70,8 @@ const CommentForm = ({
           setTurnstileKey((value) => value + 1);
 
           if (ok) {
-            setNickname("");
+            saveNickname(nickname);
+            setNickname(loadNickname());
             setBody("");
           }
 
@@ -78,14 +80,13 @@ const CommentForm = ({
       }}
     >
       <p className="text-sm font-semibold">写评论</p>
-      <Input
+      <NicknameField
+        id="wall-comment-nickname"
+        onRandom={setNickname}
         value={nickname}
         onChange={(event) => {
           setNickname(event.target.value);
         }}
-        maxLength={24}
-        placeholder="怎么称呼你"
-        aria-label="评论称呼"
       />
       <Textarea
         value={body}

@@ -13,12 +13,14 @@ import { z } from "zod";
 
 import { CaptchaWidget } from "@/components/captcha-widget";
 import { ContentPage } from "@/components/content-page";
+import { NicknameField } from "@/components/nickname-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
+import { loadNickname, saveNickname } from "@/lib/nickname";
 
 const PAGE_SIZE = 8;
 
@@ -68,21 +70,14 @@ const FeedbackForm = ({
         })(event);
       }}
     >
-      <div>
-        <Label htmlFor="feedback-nickname">称呼</Label>
-        <Input
-          id="feedback-nickname"
-          className="mt-2"
-          maxLength={24}
-          placeholder="怎么称呼你"
-          {...form.register("nickname")}
-        />
-        {form.formState.errors.nickname ? (
-          <p className="text-destructive mt-2 text-sm">
-            {form.formState.errors.nickname.message}
-          </p>
-        ) : null}
-      </div>
+      <NicknameField
+        id="feedback-nickname"
+        error={form.formState.errors.nickname}
+        onRandom={(name) => {
+          form.setValue("nickname", name, { shouldValidate: true });
+        }}
+        {...form.register("nickname")}
+      />
       <div>
         <Label htmlFor="feedback-body">反馈内容</Label>
         <Textarea
@@ -152,7 +147,12 @@ export const FeedbackPage = () => {
 
   const form = useForm<FeedbackFormValues>({
     resolver: zodResolver(siteCommentBodySchema),
-    defaultValues: { nickname: "", body: "", turnstileToken: "", website: "" },
+    defaultValues: {
+      nickname: loadNickname(),
+      body: "",
+      turnstileToken: "",
+      website: "",
+    },
   });
 
   const [turnstileReady, setTurnstileReady] = useState(false);
@@ -179,8 +179,14 @@ export const FeedbackPage = () => {
 
       return await res.json();
     },
-    onSuccess: async () => {
-      form.reset({ nickname: "", body: "", turnstileToken: "", website: "" });
+    onSuccess: async (_data, values) => {
+      saveNickname(values.nickname);
+      form.reset({
+        nickname: loadNickname(),
+        body: "",
+        turnstileToken: "",
+        website: "",
+      });
       setTurnstileReady(false);
       setTurnstileKey((value) => value + 1);
       setPage(1);

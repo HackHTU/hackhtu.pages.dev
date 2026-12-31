@@ -9,9 +9,11 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useForm, useWatch } from "react-hook-form";
 
+import { NicknameField } from "@/components/nickname-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { loadNickname, saveNickname } from "@/lib/nickname";
 
 import { amapMarkerUrl, categoryColor } from "./constants";
 import { reviewFormSchema } from "./payloads";
@@ -155,7 +157,7 @@ const ReviewForm = ({
       body: "",
       dishesText: "",
       linkUrl: "",
-      nickname: "",
+      nickname: loadNickname(),
       turnstileToken: "",
     },
   });
@@ -176,6 +178,7 @@ const ReviewForm = ({
         form.setValue("environment", environment === 0 ? null : environment);
 
         void form.handleSubmit((values) => {
+          saveNickname(values.nickname);
           onSubmit(spotId, values);
         })(event);
       }}
@@ -223,20 +226,15 @@ const ReviewForm = ({
             );
           })
         : null}
-      <Label htmlFor="review-nickname">
-        称呼
-        <Input
-          id="review-nickname"
-          className="mt-2"
-          placeholder="例如：西区夜宵大使"
-          {...form.register("nickname")}
-        />
-        {form.formState.errors.nickname ? (
-          <span className="text-destructive mt-1 block text-sm">
-            {form.formState.errors.nickname.message}
-          </span>
-        ) : null}
-      </Label>
+      <NicknameField
+        id="review-nickname"
+        placeholder="例如：西区夜宵大使"
+        error={form.formState.errors.nickname}
+        onRandom={(name) => {
+          form.setValue("nickname", name, { shouldValidate: true });
+        }}
+        {...form.register("nickname")}
+      />
       <Label htmlFor="review-body">
         评价内容（选填）
         <textarea

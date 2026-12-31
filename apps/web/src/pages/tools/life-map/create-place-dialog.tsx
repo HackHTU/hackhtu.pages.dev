@@ -4,9 +4,11 @@ import { XIcon } from "@phosphor-icons/react";
 import { createPortal } from "react-dom";
 import { useForm, useWatch } from "react-hook-form";
 
+import { NicknameField } from "@/components/nickname-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { loadNickname, saveNickname } from "@/lib/nickname";
 
 import { CAMPUSES, nearestCampus } from "./constants";
 import { spotFormSchema } from "./payloads";
@@ -39,7 +41,7 @@ export const CreatePlaceDialog = ({
       longitude: point.lng,
       linkUrl: "",
       dishesText: "",
-      nickname: "",
+      nickname: loadNickname(),
       turnstileToken: "",
     },
   });
@@ -99,6 +101,7 @@ export const CreatePlaceDialog = ({
           className="mt-7 grid gap-4 sm:grid-cols-2"
           onSubmit={(event) => {
             void form.handleSubmit((values) => {
+              saveNickname(values.nickname);
               onSubmit(values);
             })(event);
           }}
@@ -180,20 +183,17 @@ export const CreatePlaceDialog = ({
               {...form.register("linkUrl")}
             />
           </Label>
-          <Label className="sm:col-span-2" htmlFor="spot-nickname">
-            你的称呼
-            <Input
-              id="spot-nickname"
-              className="mt-2"
-              placeholder="例如：东区干饭王"
-              {...form.register("nickname")}
-            />
-            {form.formState.errors.nickname ? (
-              <span className="text-destructive mt-1 block text-sm">
-                {form.formState.errors.nickname.message}
-              </span>
-            ) : null}
-          </Label>
+          <NicknameField
+            id="spot-nickname"
+            className="sm:col-span-2"
+            label="你的称呼"
+            placeholder="例如：东区干饭王"
+            error={form.formState.errors.nickname}
+            onRandom={(name) => {
+              form.setValue("nickname", name, { shouldValidate: true });
+            }}
+            {...form.register("nickname")}
+          />
           <div className="border-border bg-muted rounded-xl border p-3 sm:col-span-2">
             <TurnstileWidget
               action="place-spot"

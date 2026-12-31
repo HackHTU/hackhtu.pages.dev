@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 
+import { NicknameField } from "@/components/nickname-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { loadNickname, saveNickname } from "@/lib/nickname";
 import { cn } from "@/lib/utils";
 
 import { TurnstileBox } from "./turnstile-box";
@@ -41,7 +43,7 @@ export const PostComposer = ({
   const form = useForm<PostFormInput, unknown, PostFormValues>({
     resolver: zodResolver(wallPostBodySchema),
     defaultValues: {
-      nickname: "",
+      nickname: loadNickname(),
       body: "",
       tag: "日常",
       turnstileToken: "",
@@ -68,7 +70,7 @@ export const PostComposer = ({
     }
 
     form.reset({
-      nickname: "",
+      nickname: loadNickname(),
       body: "",
       tag: "日常",
       turnstileToken: "",
@@ -97,7 +99,10 @@ export const PostComposer = ({
           <form
             className="space-y-4"
             onSubmit={(event) => {
-              void form.handleSubmit(onSubmit)(event);
+              void form.handleSubmit((values) => {
+                saveNickname(values.nickname);
+                onSubmit(values);
+              })(event);
             }}
           >
             <div>
@@ -122,21 +127,14 @@ export const PostComposer = ({
                 ))}
               </div>
             </div>
-            <div>
-              <Label htmlFor="wall-nickname">称呼</Label>
-              <Input
-                id="wall-nickname"
-                className="mt-2"
-                maxLength={24}
-                placeholder="怎么称呼你"
-                {...form.register("nickname")}
-              />
-              {form.formState.errors.nickname ? (
-                <p className="text-destructive mt-1 text-sm" role="alert">
-                  {form.formState.errors.nickname.message}
-                </p>
-              ) : null}
-            </div>
+            <NicknameField
+              id="wall-nickname"
+              error={form.formState.errors.nickname}
+              onRandom={(name) => {
+                form.setValue("nickname", name, { shouldValidate: true });
+              }}
+              {...form.register("nickname")}
+            />
             <div>
               <Label htmlFor="wall-body">内容</Label>
               <Textarea
