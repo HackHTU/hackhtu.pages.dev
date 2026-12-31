@@ -14,7 +14,7 @@ export const RankingSidebar = ({
   topCourses: ClassRow[];
   setSelected: Dispatch<SetStateAction<ClassRow | null>>;
 }) => (
-  <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+  <aside className="space-y-4">
     <div className="border-border bg-card overflow-hidden rounded-2xl border">
       <div className="border-border/70 border-b p-5">
         <div className="flex items-start justify-between gap-3">
